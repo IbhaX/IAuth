@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Sign in · IbhaX</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;overflow-x:hidden;background:radial-gradient(ellipse at 20% 15%,#29255a 0,transparent 38%),radial-gradient(ellipse at 90% 90%,#173b48 0,transparent 35%),#090b12;color:#f6f7fb;padding:22px}.card{width:min(440px,calc(100vw - 32px));min-width:0;padding:clamp(22px,6vw,38px);border:1px solid #ffffff20;border-radius:24px;background:#111522e8;box-shadow:0 28px 100px #0008;text-align:center}.mark{width:52px;height:52px;margin:0 auto 20px;border:1px solid #9e9bff80;border-radius:16px;display:grid;place-items:center;color:#c7c4ff;font-size:27px;font-weight:800}.eyebrow{color:#aaa8d8;font-size:11px;letter-spacing:.2em;text-transform:uppercase}h1{font-size:26px;letter-spacing:-.04em;margin:12px 0 8px}p{color:#9ca3b6;line-height:1.6;margin:0 0 26px;font-size:14px}.google{width:100%;display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
+.google-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:13px;width:min(100%,360px);min-height:58px;padding:0 22px;border:1px solid rgba(190,198,220,.28);border-radius:15px;background:linear-gradient(145deg,rgba(37,42,56,.98),rgba(17,21,33,.98));color:#f7f8fc;font:650 15px/1 ui-sans-serif,system-ui,-apple-system,sans-serif;letter-spacing:.01em;cursor:pointer;box-shadow:0 9px 26px #0005,inset 0 1px rgba(255,255,255,.09);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.google-btn:hover{transform:translateY(-2px);box-shadow:0 12px 30px #0006,0 0 0 3px #7c6cff18,inset 0 1px #ffffff1f;background:linear-gradient(145deg,#30364a,#1b2031)}
+.google-btn:active{transform:translateY(0) scale(.99)}
+.google-btn:focus-visible{outline:3px solid #aaa2ff;outline-offset:4px}
+.google-btn:disabled{opacity:.65;cursor:wait;transform:none}
+.google-icon{width:23px;height:23px;flex:0 0 23px}
+.google-btn-label{white-space:nowrap}
+.google-btn .google-arrow{position:absolute;right:19px;color:#667085;font-size:19px;font-weight:400}
+@media(max-width:480px){.google-btn{min-height:55px;border-radius:14px;font-size:14px}.google-btn .google-arrow{right:15px}}#error{min-height:22px;color:#ff9d9d;font-size:13px;margin-top:14px}.note{margin-top:24px;padding-top:18px;border-top:1px solid #ffffff14;font-size:11px;color:#777e91}.passkey-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:min(100%,360px);min-height:54px;margin:12px auto 0;padding:0 18px;border:1px solid #aaa5ff55;border-radius:15px;background:#22233a;color:#e8e7ff;font:650 14px ui-sans-serif,system-ui;cursor:pointer}.passkey-btn:hover{background:#2c2c4a}.passkey-btn:disabled{opacity:.55;cursor:wait}.password-form{display:grid;gap:10px;margin:18px auto 0;text-align:left;width:min(100%,360px)}.password-form label{display:grid;gap:6px;color:#b7bed0;font-size:12px}.password-form input{width:100%;min-height:48px;padding:0 13px;border:1px solid #ffffff20;border-radius:12px;background:#0e1220;color:#f5f6fb;font:14px system-ui;outline:none}.password-form input:focus{border-color:#aaa5ff;box-shadow:0 0 0 3px #7c6cff20}.password-form button{min-height:50px;border:1px solid #ffffff25;border-radius:12px;background:linear-gradient(145deg,#30364a,#1b2031);color:#f7f8fc;font:650 14px system-ui;cursor:pointer}.password-form button:disabled{opacity:.6;cursor:wait}.manage{margin-top:16px;font-size:12px}.first-time-note{width:min(100%,360px);margin:12px auto 0;font-size:11px;line-height:1.5;color:#8f98ad}.manage a{color:#aaa8d8;text-decoration:none}.manage a:hover{color:#fff}a{color:#c6c4ff}@media(max-width:480px){.card{padding:26px 18px}.eyebrow{font-size:10px;letter-spacing:.14em}h1{font-size:24px}p{font-size:13px}}
+</style></head><body><main class="card"><div class="mark">I</div><div class="eyebrow">One account · All IbhaX apps</div><h1>Sign in once</h1><p>Use your Google account to access iChat, iRead, iDrive, iBlog and iSurvive. Your permissions remain separate in each service.</p><div class="google">
+<button class="google-btn" id="google-button" type="button" disabled>
+<svg class="google-icon" viewBox="0 0 48 48" aria-hidden="true">
+<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.66 5.94c4.48-4.14 7.12-10.24 7.12-17.59z"/>
+<path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19z"/>
+<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.66-5.94c-2.13 1.43-4.86 2.28-8.24 2.28-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+</svg>
+<span class="google-btn-label">Continue with Google</span>
+<span class="google-arrow" aria-hidden="true">→</span>
+</button>
+</div>
+<form id="password-form" class="password-form" autocomplete="on">
+  <label>Email address<input id="identity-email" type="email" autocomplete="username" required maxlength="320" placeholder="you@example.com"></label>
+  <label>Password<input id="identity-password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Your IbhaX password"></label>
+  <button id="password-button" type="submit">Sign in with IbhaX password</button>
+</form>
+<p class="first-time-note">First time here? Continue with Google or a passkey, then set your shared IbhaX password in Account settings.</p>
+<button class="passkey-btn" id="passkey-button" type="button">Use a passkey · Fingerprint or PIN</button>
+<div class="manage"><a href="/sso/passkeys">Manage passkeys</a> · <a href="/account">Account settings</a></div>
+<div id="error" role="alert"></div><div class="note">Secure Google sign-in and device passkeys · Protected across *.ibhax.com</div></main>
+<script>
+(() => {
+  const clientId="__GOOGLE_CLIENT_ID__", next=__NEXT__;
+  const error=document.getElementById("error"), holder=document.getElementById("google-button");
+  const fail=(message)=>{error.textContent=message||"Sign-in failed. Please try again.";};
+  function init(){
+    if(!window.google?.accounts?.id){setTimeout(init,150);return;}
+    if(!clientId){fail("Google sign-in is not configured.");return;}
+    google.accounts.id.initialize({client_id:clientId,callback:async response=>{
+      error.textContent="Verifying your Google account…";
+      const button=document.getElementById("google-button");
+      button.disabled=true;
+      try{
+        const r=await fetch("/sso/google",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({credential:response.credential})});
+        const d=await r.json();
+        if(!r.ok)throw new Error(d.detail||"Google verification failed.");
+        location.replace(next);
+      }catch(e){fail(e.message);button.disabled=false;}
+    }});
+    const button=document.getElementById("google-button");
+    button.disabled=false;
+    const passkeyButton=document.getElementById("passkey-button");
+    passkeyButton.disabled=!window.PublicKeyCredential || !navigator.credentials;
+    document.getElementById("password-form").addEventListener("submit",async event=>{
+      event.preventDefault();
+      const submit=document.getElementById("password-button");
+      submit.disabled=true;error.textContent="Signing in…";
+      try{
+        const result=await fetch("/api/v1/auth/password/login",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",
+          body:JSON.stringify({email:document.getElementById("identity-email").value,password:document.getElementById("identity-password").value})});
+        const data=await result.json();if(!result.ok)throw Error(data.detail||"Sign-in failed");
+        location.replace(next);
+      }catch(e){fail(e.message);submit.disabled=false;}
+    });
+    passkeyButton.addEventListener("click",async()=>{
+      passkeyButton.disabled=true;error.textContent="Waiting for your device passkey…";
+      const decode=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));};
+      const encode=b=>{let s="";new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");};
+      try{
+        const a=await fetch("/sso/passkey/auth/options",{method:"POST",headers:{"Content-Type":"application/json"}});
+        const d=await a.json();if(!a.ok)throw Error(d.detail||"Could not start passkey sign-in");
+        const p=d.publicKey;p.challenge=decode(p.challenge);(p.allowCredentials||[]).forEach(x=>x.id=decode(x.id));
+        const cred=await navigator.credentials.get({publicKey:p});
+        const response={id:cred.id,rawId:encode(cred.rawId),type:cred.type,authenticatorAttachment:cred.authenticatorAttachment,clientExtensionResults:cred.getClientExtensionResults(),response:{authenticatorData:encode(cred.response.authenticatorData),clientDataJSON:encode(cred.response.clientDataJSON),signature:encode(cred.response.signature),userHandle:cred.response.userHandle?encode(cred.response.userHandle):null}};
+        const v=await fetch("/sso/passkey/auth/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:d.challenge_id,credential:response})});
+        const out=await v.json();if(!v.ok)throw Error(out.detail||"Passkey verification failed");
+        location.replace(next);
+      }catch(e){error.textContent=e.name==="NotAllowedError"?"Passkey sign-in was cancelled or timed out.":(e.message||"Passkey sign-in failed.");passkeyButton.disabled=false;}
+    });
+    button.addEventListener("click",()=>{
+      error.textContent="";
+      google.accounts.id.prompt(notification=>{
+        if(notification.isNotDisplayed() || notification.isSkippedMoment()){
+          fail("Google sign-in could not open. Please allow pop-ups or try again.");
+        }
+      });
+    });
+  }
+  init();
+})();
+</script></body></html>

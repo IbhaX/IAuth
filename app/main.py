@@ -588,35 +588,42 @@ async def delete_passkey(credential_id: str,request: Request):
     async with pool.acquire() as c: await audit(c,uuid.UUID(u["id"]),"passkey_removed",request)
     return {"ok":True}
 
+def _meta(v):
+    if isinstance(v, dict): return v
+    try: return json.loads(v or "{}")
+    except Exception: return {}
+
 def require_admin(u: dict):
     if u.get("role")!="admin" and u.get("email","").lower() not in ADMIN_EMAILS: raise HTTPException(403,"Administrator access required")
 
 @app.get("/api/v1/admin/users")
-async def admin_users(request: Request, q: str="", status: str="all", role: str="all", page: int=1, page_size: int=25):
+async def admin_users(request: Request, q: str="", status: str="all", role: str="all", page: int=1, page_size: int=25, strong: str="all"):
     u=await current_identity(request); require_admin(u)
     page=max(1,min(page,10000)); page_size=max(10,min(page_size,100))
     q=q.strip()[:100]
     if status not in {"all","active","disabled"}: raise HTTPException(400,"Invalid status filter")
     if role not in {"all","user","admin"}: raise HTTPException(400,"Invalid role filter")
+    if strong not in {"all","none"}: raise HTTPException(400,"Invalid factor filter")
+    NOSTRONG="($4='all' OR (NOT u.totp_enabled AND NOT EXISTS(SELECT 1 FROM identity.passkeys p0 WHERE p0.user_id=u.id)))"
     async with pool.acquire() as c:
         total=await c.fetchval("""SELECT count(*) FROM identity.users u
           WHERE ($1='' OR u.email ILIKE '%'||$1||'%' OR u.name ILIKE '%'||$1||'%' OR u.id::text ILIKE '%'||$1||'%')
-          AND ($2='all' OR u.status=$2) AND ($3='all' OR u.role=$3)""",q,status,role)
-        rows=await c.fetch("""SELECT u.id,u.email,u.name,u.role,u.status,u.email_verified,u.created_at,u.updated_at,u.last_login_at,
+          AND ($2='all' OR u.status=$2) AND ($3='all' OR u.role=$3) AND """+NOSTRONG,q,status,role,strong)
+        rows=await c.fetch("""SELECT u.id,u.email,u.name,u.role,u.status,u.email_verified,u.created_at,u.updated_at,u.last_login_at,u.totp_enabled,
           (SELECT count(*) FROM identity.sessions s WHERE s.user_id=u.id AND s.revoked_at IS NULL AND s.expires_at>now()) active_sessions,
           (SELECT count(*) FROM identity.passkeys p WHERE p.user_id=u.id) passkey_count,
           (SELECT count(*) FROM identity.oauth_accounts o WHERE o.user_id=u.id) oauth_count,
           COALESCE(json_agg(json_build_object('app',a.app_key,'local_id',a.local_user_id,'role',a.local_role,'status',CASE WHEN a.central_disabled THEN 'disabled' ELSE a.local_status END)) FILTER(WHERE a.id IS NOT NULL),'[]') apps
           FROM identity.users u LEFT JOIN identity.app_accounts a ON a.user_id=u.id
           WHERE ($1='' OR u.email ILIKE '%'||$1||'%' OR u.name ILIKE '%'||$1||'%' OR u.id::text ILIKE '%'||$1||'%')
-          AND ($2='all' OR u.status=$2) AND ($3='all' OR u.role=$3)
-          GROUP BY u.id ORDER BY u.created_at DESC LIMIT $4 OFFSET $5""",q,status,role,page_size,(page-1)*page_size)
+          AND ($2='all' OR u.status=$2) AND ($3='all' OR u.role=$3) AND """+NOSTRONG+"""
+          GROUP BY u.id ORDER BY u.created_at DESC LIMIT $5 OFFSET $6""",q,status,role,strong,page_size,(page-1)*page_size)
     return {"users":[{**dict(r),"id":str(r["id"]),"apps":json.loads(r["apps"] or "[]")} for r in rows],
             "total":total,"page":page,"page_size":page_size,"pages":max(1,(total+page_size-1)//page_size)}
 
 @app.patch("/api/v1/admin/users/{user_id}")
 async def admin_update_user(user_id: str,request: Request,body: dict=Body(...)):
-    actor=await current_identity(request); require_admin(actor)
+    actor=await current_identity(request); require_admin(actor); require_fresh(actor)
     try: uid=uuid.UUID(user_id)
     except ValueError: raise HTTPException(400,"Invalid user id")
     updates=[]
@@ -682,13 +689,16 @@ async def admin_user_details(user_id: str, request: Request):
     except ValueError: raise HTTPException(400,"Invalid user id")
     async with pool.acquire() as c:
         user=await c.fetchrow("""SELECT id,email,name,role,status,email_verified,(password_hash IS NOT NULL) has_password,
+          (password_hash LIKE 'scrypt$%') password_modern,totp_enabled,totp_enabled_at,password_changed_at,
+          (SELECT count(*) FROM identity.mfa_recovery r WHERE r.user_id=id AND r.used_at IS NULL) recovery_remaining,
+          (SELECT count(*) FROM identity.devices d WHERE d.user_id=id) known_devices,
           created_at,updated_at,last_login_at FROM identity.users WHERE id=$1""",uid)
         if not user: raise HTTPException(404,"User not found")
         oauth=await c.fetch("""SELECT provider,provider_subject,email,created_at FROM identity.oauth_accounts
           WHERE user_id=$1 ORDER BY created_at DESC""",uid)
         passkeys=await c.fetch("""SELECT credential_id,label,device_type,backed_up,transports,created_at,last_used_at
           FROM identity.passkeys WHERE user_id=$1 ORDER BY created_at DESC""",uid)
-        sessions=await c.fetch("""SELECT id,created_at,expires_at,revoked_at,user_agent,
+        sessions=await c.fetch("""SELECT id,created_at,expires_at,revoked_at,user_agent,country,ip,risk,methods,last_seen_at,
           (revoked_at IS NULL AND expires_at>now()) active FROM identity.sessions
           WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100""",uid)
         apps=await c.fetch("""SELECT app_key,local_user_id,local_email,local_role,local_status,central_disabled,linked_at
@@ -700,12 +710,12 @@ async def admin_user_details(user_id: str, request: Request):
       "passkeys":[{**dict(r),"credential_id":r["credential_id"]} for r in passkeys],
       "sessions":[{**dict(r),"id":str(r["id"])} for r in sessions],
       "apps":[dict(r) for r in apps],
-      "audit_events":[{**dict(r),"metadata":r["metadata"]} for r in events],
+      "audit_events":[{**dict(r),"metadata":_meta(r["metadata"])} for r in events],
       "current_admin_session":actor.get("session_id")}
 
 @app.post("/api/v1/admin/users/{user_id}/sessions/revoke")
 async def admin_revoke_sessions(user_id: str, request: Request, body: dict=Body(default={})):
-    actor=await current_identity(request); require_admin(actor)
+    actor=await current_identity(request); require_admin(actor); require_fresh(actor)
     try: uid=uuid.UUID(user_id)
     except ValueError: raise HTTPException(400,"Invalid user id")
     session_id=body.get("session_id")
@@ -735,7 +745,7 @@ async def admin_revoke_sessions(user_id: str, request: Request, body: dict=Body(
 
 @app.delete("/api/v1/admin/users/{user_id}/passkeys/{credential_id}")
 async def admin_delete_passkey(user_id: str, credential_id: str, request: Request):
-    actor=await current_identity(request); require_admin(actor)
+    actor=await current_identity(request); require_admin(actor); require_fresh(actor)
     try: uid=uuid.UUID(user_id)
     except ValueError: raise HTTPException(400,"Invalid user id")
     async with pool.acquire() as c:
@@ -761,7 +771,7 @@ async def admin_sessions(request: Request, limit: int=100):
     limit=max(10,min(limit,200))
     async with pool.acquire() as c:
         rows=await c.fetch("""SELECT s.id,s.user_id,u.email,u.name,s.created_at,s.expires_at,
-          s.revoked_at,s.user_agent,(s.revoked_at IS NULL AND s.expires_at>now()) active
+          s.revoked_at,s.user_agent,s.country,s.ip,s.risk,s.methods,s.last_seen_at,(s.revoked_at IS NULL AND s.expires_at>now()) active
           FROM identity.sessions s JOIN identity.users u ON u.id=s.user_id
           ORDER BY s.created_at DESC LIMIT $1""",limit)
     return {"sessions":[{**dict(r),"id":str(r["id"]),"user_id":str(r["user_id"])} for r in rows]}
@@ -791,7 +801,7 @@ async def admin_audit(request: Request, limit: int=100):
         rows=await c.fetch("""SELECT e.id,e.event,e.metadata,e.created_at,e.user_id,
           u.email,u.name FROM identity.audit_events e LEFT JOIN identity.users u ON u.id=e.user_id
           ORDER BY e.created_at DESC LIMIT $1""",limit)
-    return {"events":[dict(r) for r in rows]}
+    return {"events":[{**dict(r),"metadata":_meta(r["metadata"])} for r in rows]}
 
 
 # ===================================================================== security routes (v2)
@@ -1072,13 +1082,9 @@ async def admin_mfa_reset(user_id: str, request: Request):
             await audit(c, uid, "mfa_reset", request, actor=actor["email"], sessions_revoked=n)
     return {"ok": True, "sessions_revoked": n}
 
-@app.get("/admin/security", response_class=HTMLResponse)
-async def admin_security_page(request: Request):
-    try: u = await current_identity(request)
-    except HTTPException:
-        return RedirectResponse("/sso/login?next=" + __import__("urllib.parse", fromlist=["quote"]).quote("https://iauth.ibhax.com/admin/security", safe=""), 303)
-    require_admin(u)
-    return HTMLResponse((BASE / "admin-security.html").read_text(), headers={"Cache-Control": "no-store"})
+@app.get("/admin/security")
+async def admin_security_page():
+    return RedirectResponse("/admin#monitor", 303)
 
 
 # ===================================================================== GitHub sign-in (OAuth 2.0 code flow + PKCE + signed state)
