@@ -1,9 +1,7 @@
-.env
-venv/
 __pycache__/
-*.py[cod]
-.pytest_cache/
+*.pyc
+venv/
+.env
+*.db
+*.sqlite*
 data/
-
-.bash*
-.profile
