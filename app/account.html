@@ -50,12 +50,18 @@ input{width:100%;min-height:46px;padding:0 13px;border:1px solid #ffffff24;borde
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#1b2140;border:1px solid #b7b3ff55;color:#fff;border-radius:13px;padding:11px 16px;font-size:14px;display:none;box-shadow:0 14px 50px #000a}
 @media(max-width:760px){.hero{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.ring{width:150px;height:150px}.ring .num b{font-size:36px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.inbox{margin-bottom:16px}.inbox .ih{display:flex;align-items:center;gap:10px;margin-bottom:10px}.inbox .ih h2{margin:0;flex:1}.inbox ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.inbox li{display:flex;gap:12px;padding:12px 13px;border:1px solid #ffffff1c;border-radius:14px;background:#ffffff06;cursor:pointer;transition:background .2s,border-color .2s}.inbox li:hover{background:#ffffff0d}
+.inbox li.un{border-color:#b7b3ff66;background:#b7b3ff12}.inbox .lv{width:4px;border-radius:4px;flex:none}.inbox .tx{flex:1;min-width:0}.inbox .tx b{display:block;overflow-wrap:anywhere}.inbox .tx p{margin:3px 0 0;color:#c4c9dc;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.inbox .tx small{color:#8f96ab;display:block;margin-top:6px}
+.inbox .go{display:inline-block;margin-top:9px;padding:6px 13px;border-radius:10px;border:1px solid #b7b3ff66;color:#e0deff;font-size:13px}.inbox .dotu{width:9px;height:9px;border-radius:50%;background:#b7b3ff;box-shadow:0 0 10px #b7b3ff;flex:none;margin-top:6px}
+.inbox .mini{border:1px solid #ffffff22;background:transparent;color:#c4c9dc;border-radius:10px;padding:6px 12px;cursor:pointer}
 </style></head><body>
 <div class="aurora" aria-hidden="true"><i></i><i></i></div>
 <div class="wrap">
   <header>
     <div class="brand"><div class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4.5 5.6v5.7c0 4.6 3.1 8.2 7.5 10.2 4.4-2 7.5-5.6 7.5-10.2V5.6z"/><path d="m8.6 12.1 2.4 2.4 4.4-4.9"/></svg></div><div><b>Security center</b><span id="who">Loading…</span></div></div>
-    <nav><a class="chip" id="admin-link" href="/admin" hidden>Identity console</a><a class="chip" id="admin-sec" href="/admin/security" hidden>Security monitor</a><a class="chip" href="/sso/logout?return=https%3A%2F%2Fibhax.com%2F">Sign out</a></nav>
+    <nav><a class="chip" id="admin-link" href="/admin" hidden>Identity console</a><a class="chip" id="admin-sec" href="/admin#monitor" hidden>Security monitor</a><a class="chip" href="/sso/logout?return=https%3A%2F%2Fibhax.com%2F">Sign out</a></nav>
   </header>
 
   <div class="alert" id="riskbanner" role="status"><div>⚠️</div><div><b>This sign-in looked unusual.</b> <span id="riskwhy"></span> If it wasn't you, sign out your other devices and change your password.</div></div>
@@ -64,6 +70,8 @@ input{width:100%;min-height:46px;padding:0 13px;border:1px solid #ffffff24;borde
     <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b7b3ff"/><stop offset="1" stop-color="#7ee7d4"/></linearGradient></defs><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="arc" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg><div class="num"><b id="score">0</b><span id="label">—</span></div></div>
     <div><h1>Your account protection</h1><p>Passkeys and an authenticator app stop phishing and password theft. Every sign-in is also checked for risk: new devices, new countries and sudden location changes.</p><div class="todo" id="todo"></div></div>
   </section>
+
+  <section class="panel reveal inbox" id="inbox" hidden><div class="ih"><h2>Messages <span class="badge on" id="inbox-n" hidden></span></h2><button class="mini" id="inbox-all" type="button">Mark all read</button></div><ul id="inbox-list"></ul></section>
 
   <div class="grid">
     <section class="panel card reveal" id="passkeys"><h2>Passkeys <span class="badge" id="pk-badge">…</span></h2><p>Sign in with your fingerprint, face, screen lock or a hardware key. Phishing-proof.</p><ul class="list" id="pk-list"></ul><div class="actions"><button class="btn primary" id="pk-add">Add a passkey</button></div></section>
@@ -214,5 +222,15 @@ $("revoke-others").onclick=async()=>{if(!confirm("Sign out every other device?")
   }
   if(location.hash){const t=document.querySelector(location.hash);if(t)setTimeout(()=>t.scrollIntoView({behavior:"smooth",block:"center"}),400);}
 })();
+/* ---------- messages from admins ---------- */
+(function(){const C={info:"#7c6cff",success:"#2fbfa5",warning:"#e0a43a",critical:"#e5586b"};let items=[];
+  const rel=t=>{const m=(Date.now()-new Date(t))/60000;return m<1?"just now":m<60?Math.round(m)+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago"};
+  function draw(unread){const box=$("inbox");box.hidden=!items.length;if(!items.length)return;const n=$("inbox-n");n.hidden=!unread;n.textContent=unread+" new";$("inbox-all").hidden=!unread;
+    clear($("inbox-list")).append(...items.map(m=>{const li=h("li",{class:m.read?"":"un",onclick:async()=>{if(m.read)return;m.read=true;li.classList.remove("un");dot&&dot.remove();try{await api("/api/v1/notifications/"+m.id+"/read",{method:"POST",quiet:true})}catch{}draw(items.filter(x=>!x.read).length)}});
+      const dot=m.read?null:h("span",{class:"dotu"});li.append(h("span",{class:"lv",style:"background:"+(C[m.level]||C.info)}),h("div",{class:"tx"},h("b",{},m.title),h("p",{},m.body),m.link&&/^https:\/\//.test(m.link)?h("a",{class:"go",href:m.link,rel:"noopener"},"Open"):null,h("small",{},rel(m.created_at))),dot);return li}))}
+  async function load(){try{const d=await api("/api/v1/notifications?limit=20",{quiet:true});items=d.items;draw(d.unread)}catch{}}
+  $("inbox-all").addEventListener("click",async()=>{try{await api("/api/v1/notifications/read-all",{method:"POST",quiet:true});items.forEach(m=>m.read=true);draw(0)}catch{}});
+  load()})();
 })();
+
 </script></body></html>

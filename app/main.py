@@ -320,6 +320,7 @@ async def startup():
         await c.execute("ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS password_hash text")
         await c.execute("ALTER TABLE identity.app_accounts ADD COLUMN IF NOT EXISTS central_disabled boolean NOT NULL DEFAULT false")
         await c.execute(SCHEMA_V2)
+        await c.execute(SCHEMA_NOTIFY)
 
 @app.on_event("shutdown")
 async def shutdown():
@@ -1085,6 +1086,272 @@ async def admin_mfa_reset(user_id: str, request: Request):
 @app.get("/admin/security")
 async def admin_security_page():
     return RedirectResponse("/admin#monitor", 303)
+
+
+# ===================================================================== analytics
+def _ua_browser(s: str) -> str:
+    s = s or ""
+    if not s: return "Not reported"
+    return ("Edge" if "Edg/" in s else "Opera" if "OPR/" in s else "Firefox" if "Firefox/" in s else
+            "Chrome" if "Chrome/" in s else "Safari" if "Safari/" in s else "Other")
+
+def _ua_os(s: str) -> str:
+    s = s or ""
+    if not s: return "Not reported"
+    return ("Windows" if "Windows" in s else "Android" if "Android" in s else "iOS" if ("iPhone" in s or "iPad" in s) else
+            "macOS" if "Mac OS" in s else "Linux" if "Linux" in s else "Other")
+
+@app.get("/api/v1/admin/analytics")
+async def admin_analytics(request: Request, days: int = 30):
+    u = await current_identity(request); require_admin(u)
+    days = days if days in (7, 30, 90) else 30
+    async with pool.acquire() as c:
+        series = await c.fetch("""
+          WITH d AS (SELECT generate_series((now() AT TIME ZONE 'UTC')::date-($1::int-1),(now() AT TIME ZONE 'UTC')::date,'1 day')::date AS dy)
+          SELECT d.dy,
+            (SELECT count(*) FROM identity.users x WHERE (x.created_at AT TIME ZONE 'UTC')::date=d.dy) signups,
+            (SELECT count(*) FROM identity.audit_events a WHERE a.event='login' AND (a.created_at AT TIME ZONE 'UTC')::date=d.dy) logins,
+            (SELECT count(*) FROM identity.audit_events a WHERE a.event IN ('login_failed','mfa_failed') AND (a.created_at AT TIME ZONE 'UTC')::date=d.dy) failed,
+            (SELECT count(DISTINCT a.user_id) FROM identity.audit_events a WHERE a.event='login' AND (a.created_at AT TIME ZONE 'UTC')::date=d.dy) active
+          FROM d ORDER BY d.dy""", days)
+        cur = await c.fetchrow("""SELECT
+          count(*) FILTER (WHERE event='login') logins, count(*) FILTER (WHERE event IN ('login_failed','mfa_failed')) failed,
+          count(*) FILTER (WHERE event='login_blocked') blocked FROM identity.audit_events
+          WHERE created_at>now()-make_interval(days=>$1)""", days)
+        prev = await c.fetchrow("""SELECT
+          count(*) FILTER (WHERE event='login') logins, count(*) FILTER (WHERE event IN ('login_failed','mfa_failed')) failed
+          FROM identity.audit_events WHERE created_at>now()-make_interval(days=>$1*2) AND created_at<=now()-make_interval(days=>$1)""", days)
+        signups = await c.fetchrow("""SELECT count(*) FILTER (WHERE created_at>now()-make_interval(days=>$1)) cur,
+          count(*) FILTER (WHERE created_at>now()-make_interval(days=>$1*2) AND created_at<=now()-make_interval(days=>$1)) prev FROM identity.users""", days)
+        eng = await c.fetchrow("""SELECT
+          count(DISTINCT user_id) FILTER (WHERE created_at>now()-interval '1 day') dau,
+          count(DISTINCT user_id) FILTER (WHERE created_at>now()-interval '7 days') wau,
+          count(DISTINCT user_id) FILTER (WHERE created_at>now()-interval '30 days') mau
+          FROM identity.audit_events WHERE event='login' AND created_at>now()-interval '30 days'""")
+        users = await c.fetchrow("""SELECT count(*) total,
+          count(*) FILTER (WHERE status='disabled') disabled,
+          count(*) FILTER (WHERE last_login_at IS NULL OR last_login_at<now()-interval '30 days') dormant,
+          count(*) FILTER (WHERE password_hash IS NOT NULL) with_password,
+          count(*) FILTER (WHERE totp_enabled) totp,
+          count(*) FILTER (WHERE EXISTS(SELECT 1 FROM identity.passkeys p WHERE p.user_id=users.id)) passkey,
+          count(*) FILTER (WHERE EXISTS(SELECT 1 FROM identity.oauth_accounts o WHERE o.user_id=users.id AND o.provider='google')) google,
+          count(*) FILTER (WHERE EXISTS(SELECT 1 FROM identity.oauth_accounts o WHERE o.user_id=users.id AND o.provider='github')) github,
+          count(*) FILTER (WHERE totp_enabled OR EXISTS(SELECT 1 FROM identity.passkeys p WHERE p.user_id=users.id)) strong
+          FROM identity.users""")
+        hourly = await c.fetch("""SELECT extract(hour FROM created_at AT TIME ZONE 'UTC')::int h, count(*) n FROM identity.audit_events
+          WHERE event='login' AND created_at>now()-make_interval(days=>$1) GROUP BY 1""", days)
+        methods = await c.fetch("""SELECT COALESCE(metadata->>'method','unknown') k, count(*) n FROM identity.audit_events
+          WHERE event='login' AND created_at>now()-make_interval(days=>$1) GROUP BY 1 ORDER BY 2 DESC""", days)
+        countries = await c.fetch("""SELECT COALESCE(NULLIF(metadata->>'country',''),'Unknown') k, count(*) n FROM identity.audit_events
+          WHERE event='login' AND created_at>now()-make_interval(days=>$1) GROUP BY 1 ORDER BY 2 DESC LIMIT 8""", days)
+        levels = await c.fetch("""SELECT COALESCE(metadata->>'level','low') k, count(*) n FROM identity.audit_events
+          WHERE event='login' AND created_at>now()-make_interval(days=>$1) GROUP BY 1""", days)
+        uas = await c.fetch("""SELECT metadata->>'ua' ua FROM identity.audit_events WHERE event='login' AND created_at>now()-make_interval(days=>$1)
+          ORDER BY created_at DESC LIMIT 5000""", days)
+        apps = await c.fetch("""SELECT app_key k, count(*) n FROM identity.app_accounts GROUP BY 1 ORDER BY 2 DESC""")
+        evs = await c.fetch("""SELECT event k, count(*) n FROM identity.audit_events WHERE created_at>now()-make_interval(days=>$1)
+          GROUP BY 1 ORDER BY 2 DESC LIMIT 12""", days)
+        top = await c.fetch("""SELECT u.email,u.name,count(*) n FROM identity.audit_events a JOIN identity.users u ON u.id=a.user_id
+          WHERE a.event='login' AND a.created_at>now()-make_interval(days=>$1) GROUP BY u.id ORDER BY n DESC LIMIT 5""", days)
+    hrs = [0] * 24
+    for r in hourly: hrs[r["h"]] = int(r["n"])
+    def tally(fn):
+        d = {}
+        for r in uas:
+            k = fn(r["ua"]); d[k] = d.get(k, 0) + 1
+        return [{"k": k, "n": n} for k, n in sorted(d.items(), key=lambda x: -x[1])]
+    L = lambda rows: [{"k": r["k"], "n": int(r["n"])} for r in rows]
+    return {"days": days,
+            "series": [{"day": r["dy"].isoformat(), "signups": int(r["signups"]), "logins": int(r["logins"]), "failed": int(r["failed"]), "active": int(r["active"])} for r in series],
+            "totals": {"logins": int(cur["logins"]), "failed": int(cur["failed"]), "blocked": int(cur["blocked"]), "signups": int(signups["cur"]),
+                       "prev_logins": int(prev["logins"]), "prev_failed": int(prev["failed"]), "prev_signups": int(signups["prev"])},
+            "engagement": {k: int(v or 0) for k, v in dict(eng).items()},
+            "users": {k: int(v or 0) for k, v in dict(users).items()},
+            "hourly_utc": hrs, "methods": L(methods), "countries": L(countries), "levels": L(levels),
+            "browsers": tally(_ua_browser)[:6], "systems": tally(_ua_os)[:6], "apps": L(apps), "events": L(evs),
+            "top_users": [{"email": r["email"], "name": r["name"], "n": int(r["n"])} for r in top]}
+
+
+# ===================================================================== notifications (in-app + email)
+import smtplib, ssl, time as _time, html as _html
+from email.message import EmailMessage
+from email.utils import formatdate
+
+SCHEMA_NOTIFY = """
+CREATE TABLE IF NOT EXISTS identity.notifications (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text NOT NULL, body text NOT NULL,
+ level text NOT NULL DEFAULT 'info', link text, audience text NOT NULL, channel text NOT NULL,
+ created_by uuid REFERENCES identity.users(id) ON DELETE SET NULL, created_at timestamptz NOT NULL DEFAULT now(),
+ recipients int NOT NULL DEFAULT 0, email_state text NOT NULL DEFAULT 'none',
+ emails_sent int NOT NULL DEFAULT 0, emails_failed int NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS identity.notification_receipts (
+ notification_id uuid NOT NULL REFERENCES identity.notifications(id) ON DELETE CASCADE,
+ user_id uuid NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
+ read_at timestamptz, PRIMARY KEY (notification_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS notif_receipts_user ON identity.notification_receipts (user_id, read_at);
+"""
+
+SMTP = {k: os.environ.get("SMTP_" + k, "").strip() for k in ("HOST", "PORT", "USERNAME", "PASSWORD", "FROM", "USE_TLS", "TIMEOUT")}
+def smtp_ready() -> bool: return bool(SMTP["HOST"] and SMTP["USERNAME"] and SMTP["PASSWORD"] and SMTP["FROM"])
+NOTIFY_LEVELS = ("info", "success", "warning", "critical")
+EMAIL_DAILY_CAP = 450          # Gmail allows ~500 recipients a day
+_last_send: dict[str, float] = {}
+_bg: set = set()
+
+def _line(s, n) -> str: return re.sub(r"[\r\n\t]+", " ", str(s or "")).strip()[:n]
+
+def _safe_link(v) -> str | None:
+    v = _line(v, 300)
+    if not v: return None
+    p = urlparse(v)
+    if p.scheme != "https" or not p.hostname or not (p.hostname == "ibhax.com" or p.hostname.endswith(".ibhax.com")):
+        raise HTTPException(400, "Links must be https addresses on ibhax.com")
+    return v
+
+def _build_email(to_email: str, name: str, title: str, body: str, link: str | None, level: str) -> EmailMessage:
+    first = (name or to_email.split("@")[0]).split(" ")[0]
+    accent = {"info": "#7c6cff", "success": "#2fbfa5", "warning": "#e0a43a", "critical": "#e5586b"}.get(level, "#7c6cff")
+    msg = EmailMessage(); msg["Subject"] = title; msg["From"] = SMTP["FROM"]; msg["To"] = to_email; msg["Date"] = formatdate(localtime=False)
+    msg.set_content(f"Hi {first},\n\n{body}\n\n" + (f"{link}\n\n" if link else "") + "-- IbhaX\nYou are receiving this because you have an IbhaX account.")
+    esc = _html.escape(body).replace("\n", "<br>")
+    btn = (f'<p style="margin:22px 0 0"><a href="{_html.escape(link)}" style="background:{accent};color:#fff;text-decoration:none;padding:11px 20px;border-radius:10px;display:inline-block;font-weight:600">Open</a></p>' if link else "")
+    msg.add_alternative(f"""<!doctype html><html><body style="margin:0;background:#0d1020;padding:28px 12px;font-family:-apple-system,Segoe UI,Roboto,sans-serif">
+<div style="max-width:520px;margin:auto;background:#151a2c;border:1px solid #2a3050;border-radius:18px;overflow:hidden">
+<div style="height:5px;background:{accent}"></div><div style="padding:26px 26px 22px;color:#e9ebf5;line-height:1.6;font-size:15px">
+<div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#9aa1b5;margin-bottom:10px">IbhaX</div>
+<h2 style="margin:0 0 14px;font-size:20px;color:#fff">{_html.escape(title)}</h2><p style="margin:0 0 6px;color:#9aa1b5">Hi {_html.escape(first)},</p><p style="margin:0">{esc}</p>{btn}</div>
+<div style="padding:14px 26px;border-top:1px solid #2a3050;color:#7d849b;font-size:12px">You are receiving this because you have an IbhaX account.</div></div></body></html>""", subtype="html")
+    return msg
+
+def _smtp_send_all(msgs: list) -> tuple[int, int]:
+    ok = failed = 0
+    port = int(SMTP["PORT"] or 587); timeout = int(SMTP["TIMEOUT"] or 30); ctx = ssl.create_default_context()
+    try:
+        s = smtplib.SMTP_SSL(SMTP["HOST"], port, timeout=timeout, context=ctx) if port == 465 else smtplib.SMTP(SMTP["HOST"], port, timeout=timeout)
+        s.ehlo()
+        if port != 465 and SMTP["USE_TLS"].lower() != "false": s.starttls(context=ctx); s.ehlo()
+        s.login(SMTP["USERNAME"], SMTP["PASSWORD"])
+    except Exception:
+        return 0, len(msgs)
+    try:
+        for m in msgs:
+            try: s.send_message(m); ok += 1
+            except Exception: failed += 1
+            _time.sleep(0.35)
+    finally:
+        try: s.quit()
+        except Exception: pass
+    return ok, failed
+
+async def _deliver(nid, msgs: list):
+    ok, failed = await asyncio.to_thread(_smtp_send_all, msgs)
+    async with pool.acquire() as c:
+        await c.execute("UPDATE identity.notifications SET email_state='done',emails_sent=$2,emails_failed=$3 WHERE id=$1", nid, ok, failed)
+
+async def _audience(c, audience: str, ids, actor_id: str):
+    base = "SELECT id,email,name FROM identity.users WHERE status='active'"
+    if audience == "all": return await c.fetch(base)
+    if audience == "admins": return await c.fetch(base + " AND role='admin'")
+    if audience == "no_strong": return await c.fetch(base + " AND NOT totp_enabled AND NOT EXISTS(SELECT 1 FROM identity.passkeys p WHERE p.user_id=users.id)")
+    if audience == "dormant": return await c.fetch(base + " AND (last_login_at IS NULL OR last_login_at<now()-interval '30 days')")
+    if audience == "me": return await c.fetch(base + " AND id=$1", uuid.UUID(actor_id))
+    if audience == "users":
+        try: u = list({uuid.UUID(str(x)) for x in (ids or [])[:200]})
+        except ValueError: raise HTTPException(400, "Invalid person selected")
+        if not u: raise HTTPException(400, "Choose at least one person")
+        return await c.fetch(base + " AND id=ANY($1::uuid[])", u)
+    raise HTTPException(400, "Unknown audience")
+
+@app.post("/api/v1/admin/notifications/audience")
+async def notify_audience(request: Request, body: dict = Body(...)):
+    u = await current_identity(request); require_admin(u)
+    async with pool.acquire() as c:
+        rows = await _audience(c, str(body.get("audience") or ""), body.get("user_ids"), u["id"])
+    return {"count": len(rows), "sample": [r["name"] or r["email"] for r in rows[:5]], "email_ready": smtp_ready()}
+
+@app.post("/api/v1/admin/notifications")
+async def notify_send(request: Request, body: dict = Body(...)):
+    u = await current_identity(request); require_admin(u); require_fresh(u)
+    title = _line(body.get("title"), 120); text = str(body.get("body") or "").replace("\r", "").strip()[:2000]
+    level = str(body.get("level") or "info"); channel = str(body.get("channel") or "inapp"); audience = str(body.get("audience") or "")
+    if not title or not text: raise HTTPException(400, "Add a title and a message")
+    if level not in NOTIFY_LEVELS: raise HTTPException(400, "Unknown level")
+    if channel not in ("inapp", "email", "both"): raise HTTPException(400, "Unknown channel")
+    link = _safe_link(body.get("link"))
+    now = _time.time()
+    if now - _last_send.get(u["id"], 0) < 5: raise HTTPException(429, "Please wait a few seconds before sending another message")
+    want_email = channel in ("email", "both")
+    if want_email and not smtp_ready(): raise HTTPException(400, "Email isn't set up on the server yet")
+    async with pool.acquire() as c:
+        rows = await _audience(c, audience, body.get("user_ids"), u["id"])
+        if not rows: raise HTTPException(400, "That audience has no active people")
+        if want_email:
+            if len(rows) > EMAIL_DAILY_CAP: raise HTTPException(400, f"Email is limited to {EMAIL_DAILY_CAP} people at a time")
+            used = int(await c.fetchval("SELECT COALESCE(sum(recipients),0) FROM identity.notifications WHERE channel IN ('email','both') AND created_at>now()-interval '24 hours'") or 0)
+            if used + len(rows) > EMAIL_DAILY_CAP: raise HTTPException(429, f"Daily email limit reached ({used} of {EMAIL_DAILY_CAP} used in the last 24 hours)")
+        _last_send[u["id"]] = now
+        async with c.transaction():
+            nid = await c.fetchval("""INSERT INTO identity.notifications(title,body,level,link,audience,channel,created_by,recipients,email_state)
+              VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id""", title, text, level, link, audience, channel, uuid.UUID(u["id"]), len(rows), "sending" if want_email else "none")
+            if channel in ("inapp", "both"):
+                await c.executemany("INSERT INTO identity.notification_receipts(notification_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [(nid, r["id"]) for r in rows])
+            await audit(c, uuid.UUID(u["id"]), "admin_notify", request, notification_id=str(nid), audience=audience, channel=channel, recipients=len(rows))
+    if want_email:
+        msgs = [_build_email(r["email"], r["name"], title, text, link, level) for r in rows]
+        t = asyncio.create_task(_deliver(nid, msgs)); _bg.add(t); t.add_done_callback(_bg.discard)
+    return {"ok": True, "id": str(nid), "recipients": len(rows), "emailing": want_email}
+
+@app.get("/api/v1/admin/notifications")
+async def notify_history(request: Request, limit: int = 30):
+    u = await current_identity(request); require_admin(u)
+    limit = max(5, min(limit, 100))
+    async with pool.acquire() as c:
+        rows = await c.fetch("""SELECT n.id,n.title,n.body,n.level,n.link,n.audience,n.channel,n.created_at,n.recipients,n.email_state,n.emails_sent,n.emails_failed,
+          (SELECT count(*) FROM identity.notification_receipts r WHERE r.notification_id=n.id AND r.read_at IS NOT NULL) read_count,
+          x.email sender FROM identity.notifications n LEFT JOIN identity.users x ON x.id=n.created_by ORDER BY n.created_at DESC LIMIT $1""", limit)
+        used = int(await c.fetchval("SELECT COALESCE(sum(recipients),0) FROM identity.notifications WHERE channel IN ('email','both') AND created_at>now()-interval '24 hours'") or 0)
+    return {"items": [{**dict(r), "id": str(r["id"])} for r in rows],
+            "email": {"ready": smtp_ready(), "from": SMTP["FROM"] if smtp_ready() else "", "used_24h": used, "cap": EMAIL_DAILY_CAP}}
+
+@app.delete("/api/v1/admin/notifications/{nid}")
+async def notify_delete(nid: str, request: Request):
+    u = await current_identity(request); require_admin(u); require_fresh(u)
+    try: n = uuid.UUID(nid)
+    except ValueError: raise HTTPException(400, "Invalid id")
+    async with pool.acquire() as c:
+        res = await c.execute("DELETE FROM identity.notifications WHERE id=$1", n)
+        if not res.endswith("1"): raise HTTPException(404, "Not found")
+        await audit(c, uuid.UUID(u["id"]), "admin_notify_delete", request, notification_id=nid)
+    return {"ok": True}
+
+# ---- the signed-in person's own inbox
+@app.get("/api/v1/notifications")
+async def my_notifications(request: Request, limit: int = 30):
+    u = await current_identity(request); uid = uuid.UUID(u["id"]); limit = max(5, min(limit, 100))
+    async with pool.acquire() as c:
+        rows = await c.fetch("""SELECT n.id,n.title,n.body,n.level,n.link,n.created_at,(r.read_at IS NOT NULL) read
+          FROM identity.notification_receipts r JOIN identity.notifications n ON n.id=r.notification_id
+          WHERE r.user_id=$1 ORDER BY n.created_at DESC LIMIT $2""", uid, limit)
+        unread = int(await c.fetchval("SELECT count(*) FROM identity.notification_receipts WHERE user_id=$1 AND read_at IS NULL", uid) or 0)
+    return {"unread": unread, "items": [{**dict(r), "id": str(r["id"])} for r in rows]}
+
+@app.post("/api/v1/notifications/read-all")
+async def my_notifications_read_all(request: Request):
+    u = await current_identity(request)
+    async with pool.acquire() as c:
+        await c.execute("UPDATE identity.notification_receipts SET read_at=now() WHERE user_id=$1 AND read_at IS NULL", uuid.UUID(u["id"]))
+    return {"ok": True}
+
+@app.post("/api/v1/notifications/{nid}/read")
+async def my_notification_read(nid: str, request: Request):
+    u = await current_identity(request)
+    try: n = uuid.UUID(nid)
+    except ValueError: raise HTTPException(400, "Invalid id")
+    async with pool.acquire() as c:
+        await c.execute("UPDATE identity.notification_receipts SET read_at=COALESCE(read_at,now()) WHERE notification_id=$1 AND user_id=$2", n, uuid.UUID(u["id"]))
+    return {"ok": True}
 
 
 # ===================================================================== GitHub sign-in (OAuth 2.0 code flow + PKCE + signed state)
