@@ -690,9 +690,9 @@ async def admin_user_details(user_id: str, request: Request):
     async with pool.acquire() as c:
         user=await c.fetchrow("""SELECT id,email,name,role,status,email_verified,(password_hash IS NOT NULL) has_password,
           (password_hash LIKE 'scrypt$%') password_modern,totp_enabled,totp_enabled_at,password_changed_at,
-          (SELECT count(*) FROM identity.mfa_recovery r WHERE r.user_id=id AND r.used_at IS NULL) recovery_remaining,
-          (SELECT count(*) FROM identity.devices d WHERE d.user_id=id) known_devices,
-          created_at,updated_at,last_login_at FROM identity.users WHERE id=$1""",uid)
+          (SELECT count(*) FROM identity.mfa_recovery r WHERE r.user_id=u0.id AND r.used_at IS NULL) recovery_remaining,
+          (SELECT count(*) FROM identity.devices d WHERE d.user_id=u0.id) known_devices,
+          created_at,updated_at,last_login_at FROM identity.users u0 WHERE u0.id=$1""",uid)
         if not user: raise HTTPException(404,"User not found")
         oauth=await c.fetch("""SELECT provider,provider_subject,email,created_at FROM identity.oauth_accounts
           WHERE user_id=$1 ORDER BY created_at DESC""",uid)
