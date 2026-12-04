@@ -1,7 +1,218 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account settings · IbhaX</title>
-<style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 15% 10%,#282452,transparent 40%),#090b12;color:#f5f6fb;font:15px system-ui}main{width:min(500px,100%);padding:30px;border:1px solid #ffffff22;border-radius:24px;background:#111522ef;box-shadow:0 25px 80px #0008}h1{margin:0 0 8px}p{color:#a3a9ba;line-height:1.6}label{display:grid;gap:7px;margin:18px 0;color:#c3c7d4;font-size:13px}input{min-height:48px;padding:0 13px;border:1px solid #ffffff25;border-radius:12px;background:#0c1120;color:#fff;font:15px system-ui}button{width:100%;min-height:50px;border:0;border-radius:12px;background:#c8c5ff;color:#17152c;font-weight:700;cursor:pointer}a{color:#c8c5ff;text-decoration:none}.status{min-height:24px;color:#b9c4ff}</style>
-<main><p>IBHAX IDENTITY</p><h1>Account security</h1><p id="who"></p><form id="form"><label>Set or change your shared IbhaX password<input id="pw" type="password" minlength="12" maxlength="256" autocomplete="new-password" required placeholder="At least 12 characters"></label><button>Save shared password</button></form><p class="status" id="status"></p><p><a href="/sso/passkeys">Manage passkeys</a> · <a href="/api/v1/apps">View linked application accounts</a> · <a id="admin-link" href="/admin" hidden>Identity Console</a> · <a href="/sso/logout?return=https%3A%2F%2Fibhax.com%2F">Sign out</a></p></main>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#090b12"><title>Security center · IbhaX</title>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--ink:#f4f5fb;--mute:#9aa1b5;--line:#ffffff1c;--card:#111628;--acc:#b7b3ff;--ok:#7ee7d4;--warn:#ffd479;--bad:#ff8f9b;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
+.aurora{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}.aurora i{position:absolute;border-radius:50%;filter:blur(80px);opacity:.4;will-change:transform}
+.aurora i:nth-child(1){width:44vmax;height:44vmax;left:-14vmax;top:-16vmax;background:#3a31a8}.aurora i:nth-child(2){width:38vmax;height:38vmax;right:-12vmax;top:30vh;background:#0f6f72}
+.wrap{position:relative;z-index:1;width:min(1020px,100% - 28px);margin:0 auto;padding:26px 0 70px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px;flex:1;min-width:230px}
+.mark{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;border:1px solid #b7b3ff55;background:#1b1d36}.mark svg{width:22px;height:22px;stroke:var(--acc);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.brand b{display:block;font-size:19px;letter-spacing:-.02em}.brand span{color:var(--mute);font-size:13px;word-break:break-all}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+.chip,.btn{font:600 13px system-ui;border:1px solid var(--line);background:#ffffff0a;color:var(--ink);border-radius:11px;padding:9px 13px;cursor:pointer;text-decoration:none;transition:background .2s,border-color .2s;display:inline-flex;gap:7px;align-items:center}
+.chip:hover,.btn:hover{background:#ffffff16;border-color:#b7b3ff66}
+.btn.primary{background:linear-gradient(145deg,#cbc8ff,#9d99f4);color:#17152c;border-color:transparent}.btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{color:var(--bad);border-color:#ff8f9b44;background:#ff8f9b10}.btn:disabled{opacity:.55;cursor:wait}.btn.sm{padding:6px 10px;font-size:12px}
+:focus-visible{outline:3px solid #aaa2ff;outline-offset:2px}
+.panel{border:1px solid var(--line);border-radius:22px;background:linear-gradient(160deg,#151a2cf0,#0e1220f0);box-shadow:0 20px 70px #0007,inset 0 1px #ffffff10;padding:22px}
+.hero{display:grid;grid-template-columns:200px 1fr;gap:26px;align-items:center;margin-bottom:16px}
+.ring{position:relative;width:180px;height:180px;margin:auto}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:10;stroke-linecap:round}.ring .bg{stroke:#ffffff14}.ring .fg{stroke:url(#g);filter:drop-shadow(0 0 8px #7ee7d466)}
+.ring .num{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.ring .num b{font-size:44px;letter-spacing:-.04em;line-height:1}.ring .num span{color:var(--mute);font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
+h1{margin:0 0 6px;font-size:25px;letter-spacing:-.035em}h2{margin:0;font-size:16px;letter-spacing:-.01em}p{margin:0;color:var(--mute)}
+.todo{display:grid;gap:8px;margin-top:14px}.todo div{display:flex;gap:10px;align-items:center;font-size:14px}.todo i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;flex:0 0 20px}
+.todo .y i{background:#7ee7d426;color:var(--ok)}.todo .n i{background:#ffd47922;color:var(--warn)}
+.alert{display:none;gap:12px;align-items:flex-start;border:1px solid #ffd47955;background:#ffd4790f;color:#ffe7a8;border-radius:16px;padding:14px 16px;margin-bottom:16px}.alert.on{display:flex}.alert b{color:#fff}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:16px}
+.card h2{display:flex;align-items:center;gap:10px;margin-bottom:6px}.badge{font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:99px;padding:3px 9px;border:1px solid var(--line);color:var(--mute)}.badge.on{color:var(--ok);border-color:#7ee7d444;background:#7ee7d410}.badge.off{color:var(--warn);border-color:#ffd47944;background:#ffd47910}
+.card .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+ul.list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+ul.list li{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--line);background:#ffffff06;border-radius:13px;padding:11px 13px}
+ul.list .t{min-width:0}ul.list .t b{display:block;font-size:14px}ul.list .t small{color:var(--mute);font-size:12px}
+.pill{font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--ok);background:#7ee7d414;border:1px solid #7ee7d440;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:1px}
+.tl{list-style:none;margin:14px 0 0;padding:0 0 0 18px;border-left:1px solid var(--line);display:grid;gap:14px}.tl li{position:relative}.tl li:before{content:"";position:absolute;left:-24px;top:6px;width:11px;height:11px;border-radius:50%;background:#2a2f49;border:2px solid var(--bg)}
+.tl li.good:before{background:var(--ok)}.tl li.warn:before{background:var(--warn)}.tl li.bad:before{background:var(--bad)}
+.tl b{font-size:14px}.tl small{display:block;color:var(--mute);font-size:12px}
+.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.empty{color:var(--mute);font-size:13px;padding:10px 2px}
+/* modal */
+.scrim{position:fixed;inset:0;z-index:50;background:#04060cb8;backdrop-filter:blur(6px);display:none;place-items:center;padding:18px}.scrim.on{display:grid}
+.modal{width:min(460px,100%);max-height:92svh;overflow:auto;border:1px solid #ffffff26;border-radius:22px;background:#12172a;padding:24px;box-shadow:0 30px 100px #000c}
+.modal h3{margin:0 0 6px;font-size:19px;letter-spacing:-.02em}.modal p{font-size:14px}.modal .body{display:grid;gap:12px;margin:16px 0}
+.modal label{display:grid;gap:6px;color:#b7bed0;font-size:12px}
+input{width:100%;min-height:46px;padding:0 13px;border:1px solid #ffffff24;border-radius:12px;background:#0a0e1b;color:var(--ink);font:15px system-ui;outline:none}input:focus{border-color:var(--acc);box-shadow:0 0 0 3px #7c6cff24}
+.mono{font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;word-break:break-all;background:#0a0e1b;border:1px dashed #ffffff30;border-radius:12px;padding:12px;text-align:center}
+.codes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.codes span{font:600 15px ui-monospace,Menlo,monospace;background:#0a0e1b;border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center;letter-spacing:.08em}
+.meter{height:6px;border-radius:9px;background:#ffffff14;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--bad);border-radius:9px}
+.err{color:var(--bad);font-size:13px;min-height:18px}.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#1b2140;border:1px solid #b7b3ff55;color:#fff;border-radius:13px;padding:11px 16px;font-size:14px;display:none;box-shadow:0 14px 50px #000a}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.ring{width:150px;height:150px}.ring .num b{font-size:36px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="aurora" aria-hidden="true"><i></i><i></i></div>
+<div class="wrap">
+  <header>
+    <div class="brand"><div class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4.5 5.6v5.7c0 4.6 3.1 8.2 7.5 10.2 4.4-2 7.5-5.6 7.5-10.2V5.6z"/><path d="m8.6 12.1 2.4 2.4 4.4-4.9"/></svg></div><div><b>Security center</b><span id="who">Loading…</span></div></div>
+    <nav><a class="chip" id="admin-link" href="/admin" hidden>Identity console</a><a class="chip" id="admin-sec" href="/admin/security" hidden>Security monitor</a><a class="chip" href="/sso/logout?return=https%3A%2F%2Fibhax.com%2F">Sign out</a></nav>
+  </header>
+
+  <div class="alert" id="riskbanner" role="status"><div>⚠️</div><div><b>This sign-in looked unusual.</b> <span id="riskwhy"></span> If it wasn't you, sign out your other devices and change your password.</div></div>
+
+  <section class="panel hero reveal" id="hero">
+    <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b7b3ff"/><stop offset="1" stop-color="#7ee7d4"/></linearGradient></defs><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="arc" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg><div class="num"><b id="score">0</b><span id="label">—</span></div></div>
+    <div><h1>Your account protection</h1><p>Passkeys and an authenticator app stop phishing and password theft. Every sign-in is also checked for risk: new devices, new countries and sudden location changes.</p><div class="todo" id="todo"></div></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel card reveal" id="passkeys"><h2>Passkeys <span class="badge" id="pk-badge">…</span></h2><p>Sign in with your fingerprint, face, screen lock or a hardware key. Phishing-proof.</p><ul class="list" id="pk-list"></ul><div class="actions"><button class="btn primary" id="pk-add">Add a passkey</button></div></section>
+    <section class="panel card reveal" id="totp"><h2>Authenticator app <span class="badge" id="totp-badge">…</span></h2><p id="totp-text">Adds a one-time code to password sign-ins.</p><div class="actions" id="totp-actions"></div></section>
+    <section class="panel card reveal" id="password"><h2>Password <span class="badge" id="pw-badge">…</span></h2><p id="pw-text"></p><div class="actions"><button class="btn" id="pw-btn">Set a password</button></div></section>
+    <section class="panel card reveal" id="linked"><h2>Linked sign-ins</h2><p>Services you can use to sign in to IbhaX.</p><ul class="list" id="linked-list"></ul></section>
+  </div>
+
+  <section class="panel reveal" id="sessions-card" style="margin-bottom:16px"><div class="sectionhead"><div><h2>Where you're signed in</h2><p>Sign out any device you don't recognise.</p></div><button class="btn danger sm" id="revoke-others">Sign out all other devices</button></div><ul class="list" id="sessions"></ul></section>
+  <section class="panel reveal" id="activity-card"><h2>Recent security activity</h2><p>Sign-ins, changes to your protection, and anything that looked risky.</p><ul class="tl" id="activity"></ul></section>
+</div>
+
+<div class="scrim" id="scrim"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/static/vendor/gsap.min.js"></script><script src="/static/vendor/ScrollTrigger.min.js"></script>
 <script>
-(async()=>{const r=await fetch('/api/v1/me');if(!r.ok){location.replace('/sso/login?next='+encodeURIComponent(location.href));return}const u=await r.json();document.getElementById('who').textContent='Signed in as '+u.email;if(u.role==='admin')document.getElementById('admin-link').hidden=false;})();
-document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button'),s=document.getElementById('status');b.disabled=true;s.textContent='Saving…';try{const r=await fetch('/api/v1/password/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Could not save password');s.textContent=d.message||'Password saved.';e.currentTarget.reset()}catch(x){s.textContent=x.message}finally{b.disabled=false}});
-</script>
+(()=>{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches, G=window.gsap&&!reduce?window.gsap:null;
+const h=(tag,attrs,...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?"":v);}for(const c of kids.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e;};
+const clear=el=>{while(el.firstChild)el.removeChild(el.firstChild);return el;};
+const ago=iso=>{if(!iso)return"never";const s=(Date.now()-new Date(iso))/1000;if(s<60)return"just now";const r=new Intl.RelativeTimeFormat(undefined,{numeric:"auto"});
+  for(const[u,n]of[["minute",60],["hour",3600],["day",86400],["month",2592000]]){if(s<n*(u==="minute"?60:u==="hour"?24:u==="day"?30:12))return r.format(-Math.round(s/n),u);}return new Date(iso).toLocaleDateString();};
+const flag=cc=>/^[A-Z]{2}$/.test(cc)&&cc!=="XX"&&cc!=="T1"?String.fromCodePoint(...[...cc].map(c=>127397+c.charCodeAt(0)))+" ":"";
+let S={};
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";if(G){G.killTweensOf(t);G.fromTo(t,{y:20,autoAlpha:0},{y:0,autoAlpha:1,duration:.3});G.to(t,{autoAlpha:0,delay:2.6,duration:.3,onComplete:()=>t.style.display="none"});}else setTimeout(()=>t.style.display="none",3000);}
+
+/* ---------- api (handles "confirm it's you") ---------- */
+async function api(path,opt={}){
+  const r=await fetch(path,{credentials:"same-origin",...opt,headers:{"Content-Type":"application/json",...(opt.headers||{})}});
+  let d={};try{d=await r.json()}catch{}
+  if(r.status===403&&d.reauth){await reauth();return api(path,opt);}
+  if(r.status===401&&!opt.quiet&&!path.includes("/reauth")){location.replace("/sso/login?next="+encodeURIComponent(location.href));throw new Error("Sign-in required");}
+  if(!r.ok)throw new Error(d.detail||"Something went wrong");return d;
+}
+
+/* ---------- modal ---------- */
+let closeCb=null;
+function openModal(title,sub,body,actions){
+  const m=clear($("modal"));m.append(h("h3",{},title),sub?h("p",{},sub):"",h("div",{class:"body"},body),h("div",{class:"row"},actions));
+  $("scrim").classList.add("on");
+  if(G){G.fromTo("#scrim",{autoAlpha:0},{autoAlpha:1,duration:.2});G.fromTo(m,{y:26,scale:.96,autoAlpha:0},{y:0,scale:1,autoAlpha:1,duration:.4,ease:"back.out(1.6)"});G.from(m.querySelectorAll(".body > *"),{y:10,autoAlpha:0,duration:.3,stagger:.05,delay:.1});}
+  const f=m.querySelector("input,button.primary");if(f)setTimeout(()=>f.focus(),60);
+}
+function closeModal(){const done=()=>{$("scrim").classList.remove("on");};if(G)G.to("#modal",{y:16,scale:.97,autoAlpha:0,duration:.2,onComplete:done});else done();if(closeCb){closeCb();closeCb=null;}}
+$("scrim").addEventListener("click",e=>{if(e.target===$("scrim"))closeModal();});addEventListener("keydown",e=>{if(e.key==="Escape"&&$("scrim").classList.contains("on"))closeModal();});
+const shake=()=>G&&G.fromTo("#modal",{x:-8},{x:0,duration:.5,ease:"elastic.out(1,.3)"});
+
+/* ---------- confirm it's you ---------- */
+function reauth(){return new Promise((resolve,reject)=>{
+  const err=h("div",{class:"err"});const body=[];let pw,code;
+  if(S.totp_enabled){code=h("input",{inputmode:"text",autocomplete:"one-time-code",placeholder:"123456 or recovery code",maxlength:"12"});body.push(h("label",{},"Authenticator or recovery code",code));}
+  else if(S.has_password){pw=h("input",{type:"password",autocomplete:"current-password",placeholder:"Your IbhaX password"});body.push(h("label",{},"Password",pw));}
+  if(S.passkeys)body.push(h("button",{class:"btn",type:"button",onclick:pk},"Use a passkey instead"));
+  if(!S.totp_enabled&&!S.has_password&&!S.passkeys)body.push(h("p",{},"For your security, sign in again to continue."));
+  body.push(err);
+  const go=h("button",{class:"btn primary",onclick:submit},(S.totp_enabled||S.has_password)?"Confirm":"Sign in again");
+  closeCb=()=>reject(new Error("Cancelled"));
+  openModal("Confirm it's you","This protects sensitive changes even if someone borrows your session.",body,[h("button",{class:"btn",onclick:closeModal},"Cancel"),go]);
+  async function ok(){closeCb=null;closeModal();S.fresh=true;resolve();}
+  async function submit(){if(!S.totp_enabled&&!S.has_password&&!S.passkeys){location.href="/sso/logout?return="+encodeURIComponent(location.href);return;}
+    go.disabled=true;err.textContent="";try{await api("/api/v1/security/reauth",{method:"POST",quiet:true,body:JSON.stringify(S.totp_enabled?{code:code.value}:{password:pw.value})});ok();}catch(e){err.textContent=e.message;shake();go.disabled=false;}}
+  async function pk(){err.textContent="";try{const{challenge_id,cred}=await passkeyAssert();await api("/api/v1/security/reauth/passkey",{method:"POST",quiet:true,body:JSON.stringify({challenge_id,credential:cred})});ok();}catch(e){err.textContent=e.name==="NotAllowedError"?"Passkey prompt was cancelled.":e.message;}}
+});}
+const dec=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));};
+const enc=b=>{let s="";new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
+async function passkeyAssert(){const o=await api("/sso/passkey/auth/options",{method:"POST",quiet:true});const p=o.publicKey;p.challenge=dec(p.challenge);(p.allowCredentials||[]).forEach(x=>x.id=dec(x.id));
+  const c=await navigator.credentials.get({publicKey:p});return{challenge_id:o.challenge_id,cred:{id:c.id,rawId:enc(c.rawId),type:c.type,authenticatorAttachment:c.authenticatorAttachment,clientExtensionResults:c.getClientExtensionResults(),response:{authenticatorData:enc(c.response.authenticatorData),clientDataJSON:enc(c.response.clientDataJSON),signature:enc(c.response.signature),userHandle:c.response.userHandle?enc(c.response.userHandle):null}}};}
+
+/* ---------- renderers ---------- */
+function stagger(sel){if(G)G.fromTo(sel,{y:12,autoAlpha:0},{y:0,autoAlpha:1,duration:.4,stagger:.05,ease:"power2.out",clearProps:"transform,opacity,visibility"});}
+function renderOverview(first){
+  $("who").textContent=S.email;$("admin-link").hidden=S.role!=="admin";$("admin-sec").hidden=S.role!=="admin";
+  const L=326.7,off=L*(1-S.score/100);$("label").textContent=S.label;
+  if(G){const o={v:first?0:+$("score").textContent};G.to(o,{v:S.score,duration:1.4,ease:"power3.out",onUpdate:()=>$("score").textContent=Math.round(o.v)});G.to("#arc",{strokeDashoffset:off,duration:1.4,ease:"power3.out"});}
+  else{$("score").textContent=S.score;$("arc").setAttribute("stroke-dashoffset",off);}
+  const items=[[S.passkeys>0,"Passkey added","Add a passkey for phishing-proof sign-in"],[S.totp_enabled,"Authenticator app on","Turn on the authenticator app"],[S.password_modern,"Strong password storage","Set or change your password to upgrade its protection"],[S.totp_enabled?S.recovery_remaining>0:S.passkeys>0,"Recovery path ready","Keep a way back in: recovery codes or a second passkey"]];
+  clear($("todo")).append(...items.map(([y,a,b])=>h("div",{class:y?"y":"n"},h("i",{},y?"✓":"!"),y?a:b)));
+  const b=$("riskbanner");if(S.current_risk>=30){b.classList.add("on");$("riskwhy").textContent="";}else b.classList.remove("on");
+  const pb=$("pk-badge");pb.textContent=S.passkeys?S.passkeys+" active":"none";pb.className="badge "+(S.passkeys?"on":"off");
+  const tb=$("totp-badge");tb.textContent=S.totp_enabled?"on":"off";tb.className="badge "+(S.totp_enabled?"on":"off");
+  const ta=clear($("totp-actions"));
+  if(S.totp_enabled){$("totp-text").textContent=`Password sign-ins ask for a 6-digit code. ${S.recovery_remaining} recovery code${S.recovery_remaining===1?"":"s"} left.`;
+    ta.append(h("button",{class:"btn",onclick:regen},"New recovery codes"),h("button",{class:"btn danger",onclick:totpOff},"Turn off"));}
+  else{$("totp-text").textContent="Adds a one-time code from an app like Google Authenticator, 1Password or Authy to password sign-ins.";ta.append(h("button",{class:"btn primary",onclick:totpOn},"Set up"));}
+  const pw=$("pw-badge");pw.textContent=S.has_password?(S.password_modern?"scrypt":"upgrade pending"):"not set";pw.className="badge "+(S.has_password?"on":"off");
+  $("pw-text").textContent=S.has_password?(S.password_modern?"Stored with memory-hard hashing. Changing it signs out your other devices.":"Your password will be upgraded to stronger hashing the next time you sign in with it."):"Optional. Google, GitHub and passkeys work without one.";
+  $("pw-btn").textContent=S.has_password?"Change password":"Set a password";
+  const ll=clear($("linked-list"));
+  ll.append(h("li",{},h("div",{class:"t"},h("b",{},"Google"),h("small",{},S.google_linked?"Linked":"Not linked yet — sign in with Google once to link")),h("span",{class:"badge "+(S.google_linked?"on":"")},S.google_linked?"linked":"")));
+  ll.append(h("li",{},h("div",{class:"t"},h("b",{},"GitHub"),h("small",{},S.github_linked?"Linked":S.github_enabled?"Not linked yet":"Not enabled by the administrator yet")),
+    S.github_linked?h("span",{class:"badge on"},"linked"):S.github_enabled?h("a",{class:"btn sm",href:"/sso/github/start?next="+encodeURIComponent(location.href)},"Link GitHub"):""));
+}
+async function loadPasskeys(){const d=await api("/api/v1/security/passkeys");const ul=clear($("pk-list"));
+  if(!d.passkeys.length)ul.append(h("li",{},h("div",{class:"t"},h("small",{},"No passkeys yet."))));
+  d.passkeys.forEach(p=>ul.append(h("li",{},h("div",{class:"t"},h("b",{},p.label,p.synced?h("span",{class:"pill"},"synced"):""),h("small",{},"Added "+ago(p.created_at)+" · last used "+ago(p.last_used_at))),h("button",{class:"btn danger sm",onclick:()=>rmPasskey(p)},"Remove"))));stagger("#pk-list li");}
+async function loadSessions(){const d=await api("/api/v1/security/sessions");const ul=clear($("sessions"));
+  d.sessions.forEach(s=>ul.append(h("li",{},h("div",{class:"t"},h("b",{},s.device,s.current?h("span",{class:"pill"},"this device"):""),h("small",{},flag(s.country)+(s.country&&s.country!=="XX"?s.country+" · ":"")+(s.ip?s.ip+" · ":"")+"active "+ago(s.last_seen_at)+" · "+s.methods.join(" + "))),
+    s.current?"":h("button",{class:"btn danger sm",onclick:async e=>{e.target.disabled=true;await api("/api/v1/security/sessions/"+s.id,{method:"DELETE"});toast("Device signed out");loadSessions();loadActivity();}},"Sign out"))));
+  $("revoke-others").hidden=d.sessions.length<2;stagger("#sessions li");}
+const EV={login:["Signed in","good"],login_failed:["Failed sign-in attempt","warn"],login_blocked:["Blocked a suspicious sign-in","bad"],mfa_failed:["Wrong two-step code","warn"],mfa_enabled:["Authenticator app turned on","good"],mfa_disabled:["Authenticator app turned off","warn"],mfa_reset:["Two-step reset by an administrator","warn"],password_set:["Password changed","good"],passkey_added:["Passkey added","good"],passkey_removed:["Passkey removed","warn"],session_revoked:["Device signed out","good"],sessions_revoked_others:["Signed out all other devices","good"],reauth:["Confirmed it's you","good"],reauth_failed:["Failed confirmation","warn"],recovery_regenerated:["New recovery codes created","good"]};
+async function loadActivity(){const d=await api("/api/v1/security/activity?limit=30");const ul=clear($("activity"));
+  d.events.forEach(e=>{const[t,k]=EV[e.event]||[e.event.replace(/_/g," "),""];const lvl=e.event==="login"&&e.level&&e.level!=="low"?"warn":k;
+    ul.append(h("li",{class:lvl},h("b",{},t+(e.method&&e.event==="login"?" · "+e.method:"")),h("small",{},[flag(e.country)+(e.country&&e.country!=="XX"?e.country:""),e.device,ago(e.at)].filter(Boolean).join(" · ")),e.reasons&&e.reasons.length&&e.level!=="low"?h("small",{style:"color:#ffd479"},"Flagged: "+e.reasons.join(", ")):""));});
+  stagger("#activity li");}
+async function refresh(first){S=await api("/api/v1/security/overview");renderOverview(first);}
+
+/* ---------- actions ---------- */
+async function rmPasskey(p){if(!confirm("Remove “"+p.label+"”?"))return;await api("/api/v1/passkeys/"+encodeURIComponent(p.id),{method:"DELETE"});toast("Passkey removed");await refresh();loadPasskeys();loadActivity();}
+$("pk-add").onclick=()=>{if(!window.PublicKeyCredential){toast("This browser doesn't support passkeys");return;}
+  const name=h("input",{value:/Android/.test(navigator.userAgent)?"Android phone":/iPhone|iPad/.test(navigator.userAgent)?"iPhone":/Mac/.test(navigator.userAgent)?"Mac":/Windows/.test(navigator.userAgent)?"Windows PC":"This device",maxlength:"60"});const err=h("div",{class:"err"});
+  const go=h("button",{class:"btn primary",onclick:async()=>{go.disabled=true;err.textContent="";try{
+      const r=await api("/sso/passkey/register/options",{method:"POST"});const p=r.publicKey;p.challenge=dec(p.challenge);p.user.id=dec(p.user.id);(p.excludeCredentials||[]).forEach(x=>x.id=dec(x.id));
+      const c=await navigator.credentials.create({publicKey:p});
+      await api("/sso/passkey/register/verify",{method:"POST",body:JSON.stringify({challenge_id:r.challenge_id,label:name.value||"Passkey",credential:{id:c.id,rawId:enc(c.rawId),type:c.type,authenticatorAttachment:c.authenticatorAttachment,clientExtensionResults:c.getClientExtensionResults(),response:{attestationObject:enc(c.response.attestationObject),clientDataJSON:enc(c.response.clientDataJSON),transports:c.response.getTransports?c.response.getTransports():[]}}})});
+      closeModal();toast("Passkey added");await refresh();loadPasskeys();loadActivity();
+    }catch(e){err.textContent=e.name==="NotAllowedError"?"Passkey setup was cancelled.":e.message;shake();go.disabled=false;}}},"Create passkey");
+  openModal("Add a passkey","Your device will ask for your fingerprint, face or screen lock.",[h("label",{},"Name",name),err],[h("button",{class:"btn",onclick:closeModal},"Cancel"),go]);};
+$("pw-btn").onclick=()=>{const pw=h("input",{type:"password",autocomplete:"new-password",placeholder:"At least 12 characters",maxlength:"256"}),bar=h("i"),err=h("div",{class:"err"});
+  pw.addEventListener("input",()=>{const v=pw.value;const s=Math.min(100,v.length*5+(/[A-Z]/.test(v)?8:0)+(/\d/.test(v)?8:0)+(/[^A-Za-z0-9]/.test(v)?10:0));bar.style.background=s<60?"#ff8f9b":s<85?"#ffd479":"#7ee7d4";if(G)G.to(bar,{width:s+"%",duration:.25});else bar.style.width=s+"%";});
+  const go=h("button",{class:"btn primary",onclick:async()=>{go.disabled=true;err.textContent="";try{const d=await api("/api/v1/password/set",{method:"POST",body:JSON.stringify({password:pw.value})});closeModal();toast(d.message||"Password saved");await refresh();loadSessions();loadActivity();}catch(e){err.textContent=e.message;shake();go.disabled=false;}}},"Save password");
+  openModal(S.has_password?"Change password":"Set a password","Checked privately against known data breaches. Your other devices will be signed out.",[h("label",{},"New password",pw),h("div",{class:"meter"},bar),err],[h("button",{class:"btn",onclick:closeModal},"Cancel"),go]);};
+function showCodes(codes){const copy=()=>navigator.clipboard.writeText(codes.join("\n")).then(()=>toast("Copied"));
+  const dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["IbhaX recovery codes for "+S.email+"\nEach code works once.\n\n"+codes.join("\n")+"\n"],{type:"text/plain"}));a.download="ibhax-recovery-codes.txt";a.click();};
+  const ok=h("input",{type:"checkbox",style:"width:auto;min-height:0"});const done=h("button",{class:"btn primary",disabled:true,onclick:closeModal},"Done");ok.onchange=()=>done.disabled=!ok.checked;
+  openModal("Save your recovery codes","Use one if you lose your phone. Each works once. They won't be shown again.",[h("div",{class:"codes"},codes.map(c=>h("span",{},c))),h("div",{class:"row",style:"justify-content:flex-start"},h("button",{class:"btn sm",onclick:copy},"Copy"),h("button",{class:"btn sm",onclick:dl},"Download")),h("label",{style:"display:flex;gap:8px;align-items:center"},ok,"I've stored these somewhere safe")],[done]);
+  if(G)G.from(".codes span",{scale:.8,autoAlpha:0,duration:.3,stagger:.04,delay:.15});}
+async function totpOn(){let d;try{d=await api("/api/v1/security/totp/begin",{method:"POST"});}catch(e){toast(e.message);return;}
+  const code=h("input",{inputmode:"numeric",autocomplete:"one-time-code",maxlength:"7",placeholder:"6-digit code"}),err=h("div",{class:"err"});
+  const go=h("button",{class:"btn primary",onclick:async()=>{go.disabled=true;err.textContent="";try{const r=await api("/api/v1/security/totp/confirm",{method:"POST",body:JSON.stringify({code:code.value})});await refresh();loadActivity();showCodes(r.recovery_codes);}catch(e){err.textContent=e.message;shake();go.disabled=false;}}},"Turn on");
+  openModal("Set up your authenticator app","Scan or enter this key in your authenticator app, then type the 6-digit code it shows.",[h("div",{class:"mono"},d.secret.match(/.{1,4}/g).join(" ")),h("a",{class:"btn",href:d.uri,style:"justify-content:center"},"Open in authenticator app"),h("button",{class:"btn sm",type:"button",onclick:()=>navigator.clipboard.writeText(d.secret).then(()=>toast("Key copied"))},"Copy key"),h("label",{},"Code",code),err],[h("button",{class:"btn",onclick:closeModal},"Cancel"),go]);}
+async function totpOff(){if(!confirm("Turn off the authenticator app? Your other devices will be signed out."))return;await api("/api/v1/security/totp/disable",{method:"POST"});toast("Authenticator app turned off");await refresh();loadSessions();loadActivity();}
+async function regen(){if(!confirm("Create new recovery codes? Old ones stop working."))return;const r=await api("/api/v1/security/recovery/regenerate",{method:"POST"});await refresh();loadActivity();showCodes(r.recovery_codes);}
+$("revoke-others").onclick=async()=>{if(!confirm("Sign out every other device?"))return;const r=await api("/api/v1/security/sessions/revoke-others",{method:"POST"});toast(r.revoked+" device"+(r.revoked===1?"":"s")+" signed out");loadSessions();loadActivity();};
+
+/* ---------- boot + motion ---------- */
+(async()=>{
+  try{await refresh(true);}catch{return;}
+  await Promise.all([loadPasskeys(),loadSessions(),loadActivity()]);
+  if(G){
+    G.to(".aurora i",{x:"random(-60,60)",y:"random(-50,50)",duration:"random(10,16)",ease:"sine.inOut",repeat:-1,yoyo:true});
+    G.from("header > *",{y:-14,autoAlpha:0,duration:.5,stagger:.08,ease:"power3.out"});
+    if(window.ScrollTrigger){G.registerPlugin(ScrollTrigger);
+      document.querySelectorAll(".reveal").forEach((el,i)=>G.from(el,{y:34,autoAlpha:0,duration:.7,ease:"power3.out",scrollTrigger:{trigger:el,start:"top 92%",once:true},delay:i<3?i*.08:0,clearProps:"transform,opacity,visibility"}));
+      document.querySelectorAll(".card").forEach(c=>{if(!matchMedia("(pointer:fine)").matches)return;const rx=G.quickTo(c,"rotationY",{duration:.5,ease:"power3"}),ry=G.quickTo(c,"rotationX",{duration:.5,ease:"power3"});G.set(c,{transformPerspective:900});
+        c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect();rx(((e.clientX-r.left)/r.width-.5)*4);ry(-((e.clientY-r.top)/r.height-.5)*4);});c.addEventListener("pointerleave",()=>{rx(0);ry(0);});});
+    }
+  }
+  if(location.hash){const t=document.querySelector(location.hash);if(t)setTimeout(()=>t.scrollIntoView({behavior:"smooth",block:"center"}),400);}
+})();
+})();
+</script></body></html>

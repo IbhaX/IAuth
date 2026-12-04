@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#090b12"><title>Security monitor · IbhaX</title>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--ink:#f4f5fb;--mute:#9aa1b5;--line:#ffffff1c;--acc:#b7b3ff;--ok:#7ee7d4;--warn:#ffd479;--bad:#ff8f9b;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 15% 0,#2a2470 0,transparent 40%),radial-gradient(ellipse at 100% 60%,#0d4a4d 0,transparent 40%),var(--bg);color:var(--ink);font-size:14px}
+.wrap{width:min(1100px,100% - 28px);margin:0 auto;padding:26px 0 60px}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}h1{margin:0;font-size:24px;letter-spacing:-.03em}p{margin:4px 0 0;color:var(--mute)}
+a.chip{border:1px solid var(--line);background:#ffffff0a;color:var(--ink);border-radius:11px;padding:9px 13px;text-decoration:none;font-weight:600;font-size:13px}a.chip:hover{border-color:#b7b3ff66}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat{border:1px solid var(--line);border-radius:18px;background:linear-gradient(160deg,#151a2cf0,#0e1220f0);padding:16px}.stat b{display:block;font-size:30px;letter-spacing:-.03em}.stat span{color:var(--mute);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.stat.alert b{color:var(--bad)}.stat.good b{color:var(--ok)}
+.panel{border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,#151a2cf0,#0e1220f0);padding:18px;overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:8px 10px}td{padding:11px 10px;border-top:1px solid var(--line);vertical-align:top}
+.tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:700;border:1px solid var(--line)}.tag.bad{color:var(--bad);border-color:#ff8f9b55;background:#ff8f9b12}.tag.warn{color:var(--warn);border-color:#ffd47955;background:#ffd47912}.tag.good{color:var(--ok);border-color:#7ee7d455;background:#7ee7d412}
+small{color:var(--mute)}
+</style></head><body><div class="wrap">
+<header><div><h1>Security monitor</h1><p>Live view of sign-in risk, lockouts and protection coverage.</p></div><div style="display:flex;gap:8px"><a class="chip" href="/admin">Identity console</a><a class="chip" href="/account">My security</a></div></header>
+<section class="stats" id="stats"></section>
+<section class="panel"><table><thead><tr><th>When</th><th>Event</th><th>Account</th><th>Where</th><th>Details</th></tr></thead><tbody id="rows"></tbody></table></section>
+</div>
+<script src="/static/vendor/gsap.min.js"></script>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id),G=window.gsap&&!matchMedia("(prefers-reduced-motion: reduce)").matches?window.gsap:null;
+const h=(t,a,...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a||{}))e.setAttribute(x,v);for(const c of k.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e;};
+const r=await fetch("/api/v1/admin/security",{credentials:"same-origin"});if(!r.ok){document.body.textContent="Administrator access required";return;}
+const d=await r.json(),s=d.stats;
+const cards=[["Accounts",s.users,""],["With 2-step on",s.mfa_users+" / "+s.users,"good"],["With passkeys",s.passkey_users+" / "+s.users,"good"],["Failed sign-ins (24h)",d.failed_24h,d.failed_24h?"alert":""],["Locked right now",d.locked_now,d.locked_now?"alert":""],["Legacy password hashes",s.legacy_hashes,s.legacy_hashes?"alert":"good"]];
+cards.forEach(([l,v,k])=>$("stats").append(h("div",{class:"stat "+k},h("b",{"data-n":typeof v==="number"?v:""},String(v)),h("span",{},l))));
+const L={login_failed:["Failed sign-in","warn"],login_blocked:["Blocked sign-in","bad"],mfa_failed:["Wrong 2-step code","warn"],reauth_failed:["Failed confirmation","warn"],mfa_enabled:["2-step enabled","good"],mfa_disabled:["2-step disabled","warn"],mfa_reset:["2-step reset","warn"],password_set:["Password changed","good"],sessions_revoked_others:["Signed out other devices","good"],login:["Risky sign-in","warn"]};
+d.events.forEach(e=>{const[t,k]=L[e.event]||[e.event,""];$("rows").append(h("tr",{},h("td",{},new Date(e.at).toLocaleString()),h("td",{},h("span",{class:"tag "+(e.level==="high"?"bad":k)},t)),h("td",{},e.email||"—"),h("td",{},[e.country,e.ip].filter(Boolean).join(" · ")||"—"),h("td",{},h("small",{},(e.reasons||[]).join(", ")||(e.level?e.level+" risk":"")))));});
+if(!d.events.length)$("rows").append(h("tr",{},h("td",{colspan:"5"},"Nothing notable yet.")));
+if(G){G.from(".stat",{y:24,autoAlpha:0,duration:.5,stagger:.07,ease:"power3.out"});G.from("#rows tr",{x:-14,autoAlpha:0,duration:.35,stagger:.025,delay:.3});
+  document.querySelectorAll("[data-n]").forEach(el=>{const n=+el.dataset.n;if(!el.dataset.n&&el.dataset.n!=="0")return;const o={v:0};G.to(o,{v:n,duration:1,ease:"power2.out",onUpdate:()=>el.textContent=Math.round(o.v)});});}
+})();
+</script></body></html>
