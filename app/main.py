@@ -321,6 +321,7 @@ async def startup():
         await c.execute("ALTER TABLE identity.app_accounts ADD COLUMN IF NOT EXISTS central_disabled boolean NOT NULL DEFAULT false")
         await c.execute(SCHEMA_V2)
         await c.execute(SCHEMA_NOTIFY)
+        await c.execute(SCHEMA_PUSH)
 
 @app.on_event("shutdown")
 async def shutdown():
@@ -1269,7 +1270,8 @@ async def notify_audience(request: Request, body: dict = Body(...)):
     u = await current_identity(request); require_admin(u)
     async with pool.acquire() as c:
         rows = await _audience(c, str(body.get("audience") or ""), body.get("user_ids"), u["id"])
-    return {"count": len(rows), "sample": [r["name"] or r["email"] for r in rows[:5]], "email_ready": smtp_ready()}
+        devs = int(await c.fetchval("SELECT count(*) FROM identity.push_subscriptions WHERE user_id=ANY($1::uuid[])", [r["id"] for r in rows]) or 0)
+    return {"count": len(rows), "sample": [r["name"] or r["email"] for r in rows[:5]], "email_ready": smtp_ready(), "push_devices": devs}
 
 @app.post("/api/v1/admin/notifications")
 async def notify_send(request: Request, body: dict = Body(...)):
@@ -1279,7 +1281,7 @@ async def notify_send(request: Request, body: dict = Body(...)):
     if not title or not text: raise HTTPException(400, "Add a title and a message")
     if level not in NOTIFY_LEVELS: raise HTTPException(400, "Unknown level")
     if channel not in ("inapp", "email", "both"): raise HTTPException(400, "Unknown channel")
-    link = _safe_link(body.get("link"))
+    link = _safe_link(body.get("link")); push = bool(body.get("push"))
     now = _time.time()
     if now - _last_send.get(u["id"], 0) < 5: raise HTTPException(429, "Please wait a few seconds before sending another message")
     want_email = channel in ("email", "both")
@@ -1293,22 +1295,24 @@ async def notify_send(request: Request, body: dict = Body(...)):
             if used + len(rows) > EMAIL_DAILY_CAP: raise HTTPException(429, f"Daily email limit reached ({used} of {EMAIL_DAILY_CAP} used in the last 24 hours)")
         _last_send[u["id"]] = now
         async with c.transaction():
-            nid = await c.fetchval("""INSERT INTO identity.notifications(title,body,level,link,audience,channel,created_by,recipients,email_state)
-              VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id""", title, text, level, link, audience, channel, uuid.UUID(u["id"]), len(rows), "sending" if want_email else "none")
+            nid = await c.fetchval("""INSERT INTO identity.notifications(title,body,level,link,audience,channel,created_by,recipients,email_state,push)
+              VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id""", title, text, level, link, audience, channel, uuid.UUID(u["id"]), len(rows), "sending" if want_email else "none", push)
             if channel in ("inapp", "both"):
                 await c.executemany("INSERT INTO identity.notification_receipts(notification_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [(nid, r["id"]) for r in rows])
             await audit(c, uuid.UUID(u["id"]), "admin_notify", request, notification_id=str(nid), audience=audience, channel=channel, recipients=len(rows))
     if want_email:
         msgs = [_build_email(r["email"], r["name"], title, text, link, level) for r in rows]
         t = asyncio.create_task(_deliver(nid, msgs)); _bg.add(t); t.add_done_callback(_bg.discard)
-    return {"ok": True, "id": str(nid), "recipients": len(rows), "emailing": want_email}
+    if push:
+        t = asyncio.create_task(_deliver_push(nid, [r["id"] for r in rows], {"id": str(nid), "title": title, "body": text[:140], "url": link or "https://iauth.ibhax.com/account"})); _bg.add(t); t.add_done_callback(_bg.discard)
+    return {"ok": True, "id": str(nid), "recipients": len(rows), "emailing": want_email, "pushing": push}
 
 @app.get("/api/v1/admin/notifications")
 async def notify_history(request: Request, limit: int = 30):
     u = await current_identity(request); require_admin(u)
     limit = max(5, min(limit, 100))
     async with pool.acquire() as c:
-        rows = await c.fetch("""SELECT n.id,n.title,n.body,n.level,n.link,n.audience,n.channel,n.created_at,n.recipients,n.email_state,n.emails_sent,n.emails_failed,
+        rows = await c.fetch("""SELECT n.id,n.title,n.body,n.level,n.link,n.audience,n.channel,n.created_at,n.recipients,n.email_state,n.emails_sent,n.emails_failed,n.push,n.push_sent,n.push_failed,
           (SELECT count(*) FROM identity.notification_receipts r WHERE r.notification_id=n.id AND r.read_at IS NOT NULL) read_count,
           x.email sender FROM identity.notifications n LEFT JOIN identity.users x ON x.id=n.created_by ORDER BY n.created_at DESC LIMIT $1""", limit)
         used = int(await c.fetchval("SELECT COALESCE(sum(recipients),0) FROM identity.notifications WHERE channel IN ('email','both') AND created_at>now()-interval '24 hours'") or 0)
@@ -1352,6 +1356,158 @@ async def my_notification_read(nid: str, request: Request):
     async with pool.acquire() as c:
         await c.execute("UPDATE identity.notification_receipts SET read_at=COALESCE(read_at,now()) WHERE notification_id=$1 AND user_id=$2", n, uuid.UUID(u["id"]))
     return {"ok": True}
+
+
+# ===================================================================== web push (VAPID + RFC 8291 aes128gcm, no extra packages)
+import httpx
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+SCHEMA_PUSH = """
+CREATE TABLE IF NOT EXISTS identity.push_subscriptions (
+ id bigserial PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
+ endpoint text NOT NULL UNIQUE, p256dh text NOT NULL, auth text NOT NULL, user_agent text,
+ created_at timestamptz NOT NULL DEFAULT now(), last_ok_at timestamptz, fail_count int NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS push_subs_user ON identity.push_subscriptions (user_id);
+ALTER TABLE identity.notifications ADD COLUMN IF NOT EXISTS push boolean NOT NULL DEFAULT false;
+ALTER TABLE identity.notifications ADD COLUMN IF NOT EXISTS push_sent int NOT NULL DEFAULT 0;
+ALTER TABLE identity.notifications ADD COLUMN IF NOT EXISTS push_failed int NOT NULL DEFAULT 0;
+"""
+PUSH_HOSTS = ("fcm.googleapis.com", ".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com", "web.push.apple.com")
+VAPID_FILE = BASE.parent / "vapid_private.pem"
+_vapid_key = None
+
+def _b64u(b: bytes) -> str: return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+def _unb64u(s: str) -> bytes: return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+def vapid_key() -> ec.EllipticCurvePrivateKey:
+    global _vapid_key
+    if _vapid_key is None:
+        if VAPID_FILE.exists():
+            _vapid_key = serialization.load_pem_private_key(VAPID_FILE.read_bytes(), None)
+        else:
+            _vapid_key = ec.generate_private_key(ec.SECP256R1())
+            VAPID_FILE.write_bytes(_vapid_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+            os.chmod(VAPID_FILE, 0o600)
+    return _vapid_key
+
+def _pub_bytes(k) -> bytes: return k.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+def vapid_public() -> str: return _b64u(_pub_bytes(vapid_key()))
+
+def _vapid_header(endpoint: str) -> str:
+    p = urlparse(endpoint); aud = f"{p.scheme}://{p.netloc}"
+    adm = (os.environ.get("ADMIN_EMAILS", "").split(",")[0] or "").strip()
+    seg = lambda o: _b64u(json.dumps(o, separators=(",", ":")).encode())
+    signing = seg({"typ": "JWT", "alg": "ES256"}) + "." + seg({"aud": aud, "exp": int(time.time()) + 12 * 3600, "sub": ("mailto:" + adm) if adm else "https://iauth.ibhax.com"})
+    r, s_ = decode_dss_signature(vapid_key().sign(signing.encode(), ec.ECDSA(hashes.SHA256())))
+    return f"vapid t={signing}.{_b64u(r.to_bytes(32, 'big') + s_.to_bytes(32, 'big'))}, k={vapid_public()}"
+
+def push_encrypt(payload: bytes, p256dh: str, auth: str) -> bytes:
+    ua_pub = _unb64u(p256dh); auth_secret = _unb64u(auth)
+    asp = ec.generate_private_key(ec.SECP256R1()); as_pub = _pub_bytes(asp)
+    shared = asp.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), ua_pub))
+    prk = HKDF(hashes.SHA256(), 32, auth_secret, b"WebPush: info\x00" + ua_pub + as_pub).derive(shared)
+    salt = os.urandom(16)
+    cek = HKDF(hashes.SHA256(), 16, salt, b"Content-Encoding: aes128gcm\x00").derive(prk)
+    nonce = HKDF(hashes.SHA256(), 12, salt, b"Content-Encoding: nonce\x00").derive(prk)
+    ct = AESGCM(cek).encrypt(nonce, payload + b"\x02", None)
+    return salt + (4096).to_bytes(4, "big") + bytes([len(as_pub)]) + as_pub + ct
+
+def _push_endpoint_ok(ep: str) -> bool:
+    p = urlparse(ep); h = p.hostname or ""
+    return p.scheme == "https" and len(ep) < 1000 and any(h == x.lstrip(".") or (x.startswith(".") and h.endswith(x)) for x in PUSH_HOSTS)
+
+async def _push_one(client, row, payload: bytes) -> bool | None:
+    """True = delivered, False = failed (keep), None = subscription gone (delete)."""
+    try:
+        r = await client.post(row["endpoint"], content=push_encrypt(payload, row["p256dh"], row["auth"]), headers={
+            "Authorization": _vapid_header(row["endpoint"]), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": "86400", "Urgency": "normal"})
+    except Exception:
+        return False
+    if r.status_code in (200, 201, 202): return True
+    if r.status_code in (404, 410): return None
+    return False
+
+async def push_to_users(user_ids: list, data: dict) -> tuple[int, int]:
+    payload = json.dumps(data, separators=(",", ":")).encode()[:3000]
+    async with pool.acquire() as c:
+        subs = await c.fetch("SELECT id,user_id,endpoint,p256dh,auth FROM identity.push_subscriptions WHERE user_id=ANY($1::uuid[])", user_ids)
+    ok = failed = 0; gone = []; good = []; bad = []
+    async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
+        sem = asyncio.Semaphore(8)
+        async def go(s):
+            async with sem: return s, await _push_one(client, s, payload)
+        for s, res in await asyncio.gather(*[go(s) for s in subs]):
+            if res is True: ok += 1; good.append(s["id"])
+            elif res is None: gone.append(s["id"])
+            else: failed += 1; bad.append(s["id"])
+    async with pool.acquire() as c:
+        if good: await c.execute("UPDATE identity.push_subscriptions SET last_ok_at=now(),fail_count=0 WHERE id=ANY($1::bigint[])", good)
+        if bad: await c.execute("UPDATE identity.push_subscriptions SET fail_count=fail_count+1 WHERE id=ANY($1::bigint[])", bad)
+        await c.execute("DELETE FROM identity.push_subscriptions WHERE id=ANY($1::bigint[]) OR fail_count>=8", gone)
+    return ok, failed + len(gone)
+
+async def _deliver_push(nid, user_ids: list, data: dict):
+    ok, failed = await push_to_users(user_ids, data)
+    async with pool.acquire() as c:
+        await c.execute("UPDATE identity.notifications SET push_sent=$2,push_failed=$3 WHERE id=$1", nid, ok, failed)
+
+SW_JS = """self.addEventListener("install",e=>self.skipWaiting());
+self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
+self.addEventListener("push",e=>{let d={};try{d=e.data.json()}catch(_){d={title:"IbhaX",body:e.data?e.data.text():""}}
+  e.waitUntil(self.registration.showNotification(d.title||"IbhaX",{body:d.body||"",icon:"/pwa-icon-v2-192.png",badge:"/pwa-icon-v2-192.png",tag:d.id||undefined,data:{url:d.url||"/account"}}))});
+self.addEventListener("notificationclick",e=>{e.notification.close();let u;try{u=new URL((e.notification.data&&e.notification.data.url)||"/account",self.location.origin)}catch(_){u=new URL("/account",self.location.origin)}
+  if(u.protocol!=="https:"||!(u.hostname==="ibhax.com"||u.hostname.endsWith(".ibhax.com")))u=new URL("/account",self.location.origin);
+  e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(cs=>{for(const c of cs){if(c.url===u.href&&"focus" in c)return c.focus()}return self.clients.openWindow(u.href)}))});
+"""
+
+@app.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    return PlainTextResponse(SW_JS, media_type="application/javascript", headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
+
+@app.get("/api/v1/push/key")
+async def push_key(request: Request):
+    u = await current_identity(request)
+    async with pool.acquire() as c:
+        n = int(await c.fetchval("SELECT count(*) FROM identity.push_subscriptions WHERE user_id=$1", uuid.UUID(u["id"])) or 0)
+    return {"key": vapid_public(), "devices": n}
+
+@app.post("/api/v1/push/subscribe")
+async def push_subscribe(request: Request, body: dict = Body(...)):
+    u = await current_identity(request); uid = uuid.UUID(u["id"])
+    ep = str(body.get("endpoint") or ""); k = body.get("keys") or {}
+    p256, auth = str(k.get("p256dh") or ""), str(k.get("auth") or "")
+    if not _push_endpoint_ok(ep): raise HTTPException(400, "Unsupported push service")
+    try:
+        if len(_unb64u(p256)) != 65 or len(_unb64u(auth)) != 16: raise ValueError
+    except Exception: raise HTTPException(400, "Invalid subscription keys")
+    async with pool.acquire() as c:
+        if int(await c.fetchval("SELECT count(*) FROM identity.push_subscriptions WHERE user_id=$1 AND endpoint<>$2", uid, ep) or 0) >= 10:
+            raise HTTPException(400, "Too many devices. Turn push off on one you no longer use.")
+        await c.execute("""INSERT INTO identity.push_subscriptions(user_id,endpoint,p256dh,auth,user_agent) VALUES($1,$2,$3,$4,$5)
+          ON CONFLICT (endpoint) DO UPDATE SET user_id=$1,p256dh=$3,auth=$4,user_agent=$5,fail_count=0""", uid, ep, p256, auth, _line(request.headers.get("user-agent"), 300))
+    return {"ok": True}
+
+@app.post("/api/v1/push/unsubscribe")
+async def push_unsubscribe(request: Request, body: dict = Body(...)):
+    u = await current_identity(request)
+    async with pool.acquire() as c:
+        await c.execute("DELETE FROM identity.push_subscriptions WHERE user_id=$1 AND endpoint=$2", uuid.UUID(u["id"]), str(body.get("endpoint") or ""))
+    return {"ok": True}
+
+@app.post("/api/v1/push/test")
+async def push_test(request: Request):
+    u = await current_identity(request)
+    now = time.time()
+    if now - _last_send.get("t" + u["id"], 0) < 5: raise HTTPException(429, "Please wait a few seconds")
+    _last_send["t" + u["id"]] = now
+    ok, failed = await push_to_users([uuid.UUID(u["id"])], {"id": "test", "title": "Push notifications are on", "body": "You'll get important IbhaX messages here.", "url": "https://iauth.ibhax.com/account"})
+    if not ok: raise HTTPException(502, "Couldn't reach this device. Try turning push off and on again.")
+    return {"ok": True, "delivered": ok}
 
 
 # ===================================================================== GitHub sign-in (OAuth 2.0 code flow + PKCE + signed state)

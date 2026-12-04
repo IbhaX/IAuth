@@ -206,7 +206,7 @@ SECURITY_HEADERS = {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(self), publickey-credentials-create=(self)",
     "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
     "Content-Security-Policy": (
-        "default-src 'none'; "
+        "default-src 'none'; worker-src 'self'; "
         "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; "
         "style-src 'self' 'unsafe-inline' https://accounts.google.com; "
         "img-src 'self' data: https://*.googleusercontent.com https://accounts.google.com; "

@@ -56,6 +56,7 @@ input{width:100%;min-height:46px;padding:0 13px;border:1px solid #ffffff24;borde
 .inbox li.un{border-color:#b7b3ff66;background:#b7b3ff12}.inbox .lv{width:4px;border-radius:4px;flex:none}.inbox .tx{flex:1;min-width:0}.inbox .tx b{display:block;overflow-wrap:anywhere}.inbox .tx p{margin:3px 0 0;color:#c4c9dc;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.inbox .tx small{color:#8f96ab;display:block;margin-top:6px}
 .inbox .go{display:inline-block;margin-top:9px;padding:6px 13px;border-radius:10px;border:1px solid #b7b3ff66;color:#e0deff;font-size:13px}.inbox .dotu{width:9px;height:9px;border-radius:50%;background:#b7b3ff;box-shadow:0 0 10px #b7b3ff;flex:none;margin-top:6px}
 .inbox .mini{border:1px solid #ffffff22;background:transparent;color:#c4c9dc;border-radius:10px;padding:6px 12px;cursor:pointer}
+.pushcard .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 </style></head><body>
 <div class="aurora" aria-hidden="true"><i></i><i></i></div>
 <div class="wrap">
@@ -77,6 +78,7 @@ input{width:100%;min-height:46px;padding:0 13px;border:1px solid #ffffff24;borde
     <section class="panel card reveal" id="passkeys"><h2>Passkeys <span class="badge" id="pk-badge">…</span></h2><p>Sign in with your fingerprint, face, screen lock or a hardware key. Phishing-proof.</p><ul class="list" id="pk-list"></ul><div class="actions"><button class="btn primary" id="pk-add">Add a passkey</button></div></section>
     <section class="panel card reveal" id="totp"><h2>Authenticator app <span class="badge" id="totp-badge">…</span></h2><p id="totp-text">Adds a one-time code to password sign-ins.</p><div class="actions" id="totp-actions"></div></section>
     <section class="panel card reveal" id="password"><h2>Password <span class="badge" id="pw-badge">…</span></h2><p id="pw-text"></p><div class="actions"><button class="btn" id="pw-btn">Set a password</button></div></section>
+    <section class="panel card reveal pushcard" id="push"><h2>Push notifications <span class="badge" id="push-badge">…</span></h2><p id="push-text">Get important IbhaX messages on this device, even when the page is closed.</p><div class="row2" id="push-actions"></div></section>
     <section class="panel card reveal" id="linked"><h2>Linked sign-ins</h2><p>Services you can use to sign in to IbhaX.</p><ul class="list" id="linked-list"></ul></section>
   </div>
 
@@ -231,6 +233,18 @@ $("revoke-others").onclick=async()=>{if(!confirm("Sign out every other device?")
   async function load(){try{const d=await api("/api/v1/notifications?limit=20",{quiet:true});items=d.items;draw(d.unread)}catch{}}
   $("inbox-all").addEventListener("click",async()=>{try{await api("/api/v1/notifications/read-all",{method:"POST",quiet:true});items.forEach(m=>m.read=true);draw(0)}catch{}});
   load()})();
+(function(){const sup="serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;const b=$("push-badge"),t=$("push-text"),box=$("push-actions");
+  const set=(txt,badge,on)=>{t.textContent=txt;b.textContent=badge;b.className="badge "+(on?"on":"off")};
+  const btn=(label,fn,cls)=>h("button",{class:"btn "+(cls||""),type:"button",onclick:async e=>{e.target.disabled=true;try{await fn()}catch(x){toast&&toast(x.message||"Something went wrong")}e.target.disabled=false;draw()}},label);
+  async function reg(){return navigator.serviceWorker.register("/sw.js",{scope:"/"}).then(()=>navigator.serviceWorker.ready)}
+  async function draw(){clear(box);
+    if(!sup){set("This browser can't receive push notifications. On iPhone or iPad, add IbhaX to your Home Screen first.","unavailable",false);return}
+    if(Notification.permission==="denied"){set("Notifications are blocked for this site. Allow them in your browser's site settings, then come back.","blocked",false);return}
+    let sub=null;try{sub=await (await reg()).pushManager.getSubscription()}catch{}
+    if(sub&&Notification.permission==="granted"){set("This device will get important IbhaX messages.","on",true);box.append(btn("Send a test",async()=>{await api("/api/v1/push/test",{method:"POST"});}),btn("Turn off",async()=>{await api("/api/v1/push/unsubscribe",{method:"POST",body:JSON.stringify({endpoint:sub.endpoint})});await sub.unsubscribe()},"danger"))}
+    else{set("Get important IbhaX messages on this device, even when the page is closed.","off",false);box.append(btn("Turn on",async()=>{const p=await Notification.requestPermission();if(p!=="granted")throw Error("Permission wasn't granted");const r=await reg(),k=await api("/api/v1/push/key");
+      const s=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:dec(k.key)});await api("/api/v1/push/subscribe",{method:"POST",body:JSON.stringify(s.toJSON())})},"primary"))}}
+  draw()})();
 })();
 
 </script></body></html>

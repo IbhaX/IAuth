@@ -108,6 +108,10 @@ h2.sec{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--
 .pv{border-radius:16px;border:1px solid #ffffff22;background:#0c1020;overflow:hidden}.pv .bar0{height:4px}.pv .in{padding:16px}.pv h4{margin:0 0 6px;font-size:16px;overflow-wrap:anywhere}.pv p{margin:0;color:#c9cde0;white-space:pre-wrap;overflow-wrap:anywhere}.pv .lk{display:inline-block;margin-top:12px}
 .hist{display:grid;gap:10px}.hi{border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:#ffffff05;display:grid;gap:8px}.hi .tp{display:flex;gap:10px;align-items:flex-start}.hi .tp b{flex:1;min-width:0;overflow-wrap:anywhere}.hi p{margin:0;color:var(--mute);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 @media(max-width:1000px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.acct{position:relative}.acct>button{width:40px;height:40px;border-radius:12px;border:1px solid #ffffff2a;background:linear-gradient(145deg,#2a2d5a,#173a46);font-weight:700;text-transform:uppercase;transition:transform .2s,border-color .2s}.acct>button:hover{border-color:#b7b3ff88;transform:translateY(-1px)}
+.menu{position:absolute;right:0;top:calc(100% + 8px);z-index:12;width:min(260px,calc(100vw - 28px));padding:8px;border-radius:16px;border:1px solid #ffffff2c;background:#12172a;box-shadow:0 24px 70px #000c}
+.menu .me{padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}.menu .me b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.menu .me small{color:var(--mute);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu a{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px}.menu a:hover{background:#b7b3ff1c}.menu a.out{color:var(--bad)}.menu a.out:hover{background:#ff8f9b18}.menu svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style></head><body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
@@ -119,7 +123,7 @@ h2.sec{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--
 <nav class="tabbar" id="tabbar" aria-label="Primary"></nav>
 
 <main class="main">
- <div class="topbar"><h1 id="title">Overview</h1><button class="search" id="open-pal" aria-label="Search and jump"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="l">Search or jump to…</span><span class="kbd">⌘K</span></button></div>
+ <div class="topbar"><h1 id="title">Overview</h1><button class="search" id="open-pal" aria-label="Search and jump"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="l">Search or jump to…</span><span class="kbd">⌘K</span></button><div class="acct" id="acct"></div></div>
 
  <section class="view" id="v-overview">
   <div class="card hero"><div class="ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6cff"/><stop offset="1" stop-color="#7ee7d4"/></linearGradient></defs><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="arc" cx="60" cy="60" r="52"/></svg><div><b id="cov">0%</b><span>protected</span></div></div>
@@ -389,18 +393,18 @@ async function loadAnalytics(){
 
 
 /* ---------- messages ---------- */
-const MSG={level:"info",channel:"inapp",aud:"all",picked:new Map(),email:{ready:false,cap:450,used_24h:0},f:{}};
+const MSG={push:false,level:"info",channel:"inapp",aud:"all",picked:new Map(),email:{ready:false,cap:450,used_24h:0},f:{}};
 const AUD=[["all","Everyone"],["admins","Admins only"],["no_strong","People without a passkey or authenticator"],["dormant","Inactive for 30+ days"],["users","Specific people…"],["me","Just me (test)"]];
 const AUDN=Object.fromEntries(AUD),LV={info:"Info",success:"Success",warning:"Warning",critical:"Critical"},LVC={info:"#7c6cff",success:"#2fbfa5",warning:"#e0a43a",critical:"#e5586b"};
 const CHN={inapp:"In-app",email:"Email",both:"In-app + email"};
-function msgBody(test){const f=MSG.f;return{title:f.title.value.trim(),body:f.body.value.trim(),level:MSG.level,link:f.link.value.trim(),channel:MSG.channel,audience:test?"me":MSG.aud,user_ids:[...MSG.picked.keys()]}}
+function msgBody(test){const f=MSG.f;return{title:f.title.value.trim(),body:f.body.value.trim(),level:MSG.level,link:f.link.value.trim(),channel:MSG.channel,push:MSG.push,audience:test?"me":MSG.aud,user_ids:[...MSG.picked.keys()]}}
 function renderPreview(){const f=MSG.f,t=f.title.value.trim()||"Your title appears here",b=f.body.value.trim()||"Your message appears here. Keep it short and clear.",l=f.link.value.trim();
   clear($("msg-preview")).append(h("div",{class:"pv"},h("div",{class:"bar0",style:"background:"+LVC[MSG.level]}),h("div",{class:"in"},h("h4",{},t),h("p",{},b),l?h("span",{class:"btn sm lk"},"Open"):null)),
-    MSG.channel!=="inapp"?h("p",{class:"sub",style:"margin:12px 0 0"},"Email subject: "+t):null);
+    MSG.channel!=="inapp"?h("p",{class:"sub",style:"margin:12px 0 0"},"Email subject: "+t):null,MSG.push?h("p",{class:"sub",style:"margin:8px 0 0"},"Also appears as a push notification on subscribed devices."):null);
   f.cnt.textContent=f.body.value.length+" / 2000"}
 let ct;async function refreshCount(){const box=$("msg-count");if(MSG.aud==="users"&&!MSG.picked.size){box.replaceChildren("Choose at least one person.");return}
   try{const r=await post("/api/v1/admin/notifications/audience",{audience:MSG.aud,user_ids:[...MSG.picked.keys()]});
-    box.replaceChildren(h("b",{},r.count+" "+(r.count===1?"person":"people")),r.sample.length?" · "+r.sample.join(", ")+(r.count>r.sample.length?"…":""):"")}catch(e){box.replaceChildren(e.message)}}
+    box.replaceChildren(h("b",{},r.count+" "+(r.count===1?"person":"people")),r.sample.length?" · "+r.sample.join(", ")+(r.count>r.sample.length?"…":""):"",h("div",{style:"margin-top:5px;color:var(--mute);font-size:12px"},r.push_devices+" device"+(r.push_devices===1?"":"s")+" can receive push"))}catch(e){box.replaceChildren(e.message)}}
 function buildCompose(){const f=MSG.f={title:h("input",{class:"field",maxlength:"120",placeholder:"e.g. Scheduled maintenance tonight"}),body:h("textarea",{class:"field",maxlength:"2000",placeholder:"Write your message…"}),link:h("input",{class:"field",placeholder:"https://ibhax.com/… (optional)",inputmode:"url"}),cnt:h("span",{},"0 / 2000")};
   ["title","body","link"].forEach(k=>f[k].addEventListener("input",renderPreview));
   const lvl=h("div",{class:"lvl"}),seg=h("div",{class:"seg"}),pick=h("div",{class:"pick"}),sel=h("select",{class:"field"},...AUD.map(([k,l])=>h("option",{value:k},l)));
@@ -414,13 +418,14 @@ function buildCompose(){const f=MSG.f={title:h("input",{class:"field",maxlength:
   const send=async test=>{const b=msgBody(test);if(!b.title||!b.body)return toast("Add a title and a message",true);
     const n=test?1:null;const who=test?"just you":($("msg-count").textContent||"").split(" · ")[0];
     if(!await ask(test?"Send a test to yourself?":"Send this message?",(test?"Only you will receive it":"It goes to "+who)+(b.channel!=="inapp"?" by email":"")+(b.channel!=="email"?" and shows in their Security center":"")+".",{ok:"Send"}))return;
-    try{const r=await api("/api/v1/admin/notifications",{method:"POST",body:JSON.stringify(b)});toast("Sent to "+r.recipients+(r.recipients===1?" person":" people")+(r.emailing?" · emails are on their way":""));f.title.value="";f.body.value="";f.link.value="";MSG.picked.clear();drawChips();loadMessages()}catch(e){if(e.message!=="Confirmation cancelled")toast(e.message,true)}};
-  const em=MSG.email;
+    try{const r=await api("/api/v1/admin/notifications",{method:"POST",body:JSON.stringify(b)});toast("Sent to "+r.recipients+(r.recipients===1?" person":" people")+(r.emailing?" · emails are on their way":"")+(r.pushing?" · push sent":""));f.title.value="";f.body.value="";f.link.value="";MSG.picked.clear();drawChips();loadMessages()}catch(e){if(e.message!=="Confirmation cancelled")toast(e.message,true)}};
+  const em=MSG.email;const pushSeg=h("div",{class:"seg"});const drawPush=()=>clear(pushSeg).append(h("button",{type:"button",class:MSG.push?"on":"",onclick:()=>{MSG.push=!MSG.push;drawPush();renderPreview()}},MSG.push?"✓ Also send as push":"Also send as push"));drawPush();
   clear($("msg-compose")).append(h("h3",{},"New message"),h("p",{class:"sub"},"Send a notification to people's Security center, by email, or both."),
     h("label",{class:"fl"},"Title",f.title),h("label",{class:"fl"},h("span",{class:"row2"},h("span",{},"Message"),f.cnt),f.body),
     h("div",{class:"fl"},"Style",lvl),h("label",{class:"fl"},"Link",f.link),
     h("div",{class:"fl"},"Send to",sel,pick),h("div",{class:"count",id:"msg-count"},"…"),
     h("div",{class:"fl"},"Delivery",seg,em.ready?h("span",{},"Email sends from "+em.from+" · "+em.used_24h+" of "+em.cap+" daily emails used"):h("span",{},"Email isn't set up on the server yet, so only in-app messages can be sent.")),
+    h("div",{class:"fl"},"Push notification",pushSeg),
     h("div",{class:"acts"},h("button",{class:"btn",type:"button",onclick:()=>send(true)},"Send test to me"),h("button",{class:"btn primary",type:"button",onclick:()=>send(false)},"Send message")));
   drawLvl();drawSeg();renderPreview();refreshCount()}
 function histItem(n){const rd=n.channel!=="email"&&n.recipients?Math.round(n.read_count/n.recipients*100):null;
@@ -428,6 +433,7 @@ function histItem(n){const rd=n.channel!=="email"&&n.recipients?Math.round(n.rea
     h("p",{},n.body),
     h("div",{class:"badges",style:"justify-content:flex-start"},h("span",{class:"b off"},AUDN[n.audience]||n.audience),h("span",{class:"b off"},CHN[n.channel]),h("span",{class:"b off"},n.recipients+" recipient"+(n.recipients===1?"":"s")),
       rd!=null?h("span",{class:"b"},n.read_count+" read · "+rd+"%"):null,
+      n.push?h("span",{class:"b"+(n.push_failed?" warn":"")},n.push_sent+" pushed"+(n.push_failed?" · "+n.push_failed+" failed":"")):null,
       n.email_state==="sending"?h("span",{class:"b warn"},"sending…"):n.email_state==="done"?h("span",{class:"b"+(n.emails_failed?" warn":"")},n.emails_sent+" emailed"+(n.emails_failed?" · "+n.emails_failed+" failed":"")):null),
     h("div",{class:"acts"},h("button",{class:"btn sm danger",onclick:async()=>{if(!await ask("Withdraw this message?","It disappears from everyone's Security center. Emails already sent can't be recalled.",{ok:"Withdraw",danger:true}))return;try{await api("/api/v1/admin/notifications/"+n.id,{method:"DELETE"});toast("Withdrawn");loadMessages()}catch(e){if(e.message!=="Confirmation cancelled")toast(e.message,true)}}},"Withdraw")))}
 async function loadMessages(){const d=await api("/api/v1/admin/notifications");MSG.email=d.email;if(!d.email.ready&&MSG.channel!=="inapp")MSG.channel="inapp";buildCompose();
@@ -439,7 +445,7 @@ let palIdx=0,palItems=[],pt;
 function palOpen(){$("scrim").classList.add("on");$("pal").classList.add("on");$("pin").value="";palRender("");$("pin").focus()}
 function palClose(){$("pal").classList.remove("on");if(!$("drawer").classList.contains("on")&&!$("dialog").classList.contains("on"))$("scrim").classList.remove("on")}
 async function palRender(q){const nav=Object.entries(VIEWS).filter(([k,v])=>!q||v.toLowerCase().includes(q.toLowerCase())).map(([k,v])=>({g:"Go to",t:v,s:"",run:()=>{location.hash="#"+k}}));
-  nav.push(...[{g:"Go to",t:"My security center",s:"/account",run:()=>location.assign("/account")}].filter(x=>!q||x.t.toLowerCase().includes(q.toLowerCase())));
+  nav.push(...[{g:"Go to",t:"My security center",s:"/account",run:()=>location.assign("/account")},{g:"Account",t:"Sign out",s:"",run:()=>location.assign("/sso/logout?return=https%3A%2F%2Fibhax.com%2F")}].filter(x=>!q||x.t.toLowerCase().includes(q.toLowerCase())));
   let people=[];if(q.length>=2){try{people=(await api("/api/v1/admin/users?q="+encodeURIComponent(q)+"&page_size=10")).users.map(u=>({g:"People",t:u.name||u.email,s:u.email,run:()=>{location.hash="#people/"+u.id}}))}catch{}}
   if($("pin").value.trim()!==q)return;palItems=[...people,...nav];palIdx=0;const root=clear($("pres"));let g="";
   if(!palItems.length)return root.append(h("div",{class:"empty"},"No results"));
@@ -459,6 +465,11 @@ $("scrim").addEventListener("click",()=>{if($("pal").classList.contains("on"))pa
   try{S=await api("/api/v1/security/overview")}catch(e){return}
   if(S.role!=="admin"){document.body.replaceChildren(h("main",{style:"display:grid;place-items:center;min-height:100svh;text-align:center;padding:20px"},h("div",{},h("h2",{},"Administrators only"),h("p",{style:"color:#9aa1b5"},"Your account doesn't have access to this console."),h("a",{class:"btn",href:"/account"},"Go to my security"))));return}
   clear($("who")).append(h("b",{},S.name||S.email),S.email);
+  const OUT="/sso/logout?return=https%3A%2F%2Fibhax.com%2F",mi=(d,t,href,cls)=>{const sv2=document.createElementNS("http://www.w3.org/2000/svg","svg");sv2.setAttribute("viewBox","0 0 24 24");const pp=document.createElementNS("http://www.w3.org/2000/svg","path");pp.setAttribute("d",d);sv2.append(pp);return h("a",{href,class:cls||"",role:"menuitem"},sv2,t)};
+  const menu=h("div",{class:"menu",id:"acct-menu",role:"menu",hidden:true},h("div",{class:"me"},h("b",{},S.name||S.email),h("small",{},S.email)),mi("M12 3 5 6v5c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6z","My security","/account"),mi("M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9","Sign out",OUT,"out"));
+  const ab=h("button",{type:"button","aria-haspopup":"menu","aria-expanded":"false","aria-label":"Account menu",onclick:e=>{e.stopPropagation();const o=menu.hidden;menu.hidden=!o;ab.setAttribute("aria-expanded",String(o));if(o&&ANIM)G.from(menu,{y:-6,autoAlpha:0,duration:.2})}},(S.name||S.email||"?")[0]);
+  clear($("acct")).append(ab,menu);document.addEventListener("click",e=>{if(!menu.hidden&&!menu.contains(e.target)){menu.hidden=true;ab.setAttribute("aria-expanded","false")}});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden){menu.hidden=true;ab.focus()}});
   if(ANIM){G.to(".aurora i",{x:"random(-60,60)",y:"random(-40,40)",duration:16,ease:"sine.inOut",repeat:-1,yoyo:true,stagger:3});G.from(".rail > *",{x:-14,autoAlpha:0,duration:.5,stagger:.06,ease:"power2.out",clearProps:"all"})}
   window.addEventListener("hashchange",route);route();
 })();
