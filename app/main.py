@@ -1510,6 +1510,15 @@ async def push_test(request: Request):
     return {"ok": True, "delivered": ok}
 
 
+# ===================================================================== shared IbhaX design system (theme picker)
+from fastapi.responses import FileResponse
+_DS = Path(__file__).parent / "static" / "ds"
+@app.get("/ds/{name}", include_in_schema=False)
+async def ds_file(name: str):
+    if name not in ("ibhax-ds.js", "ibhax-ds.css"): raise HTTPException(404)
+    return FileResponse(_DS / name, media_type="text/javascript" if name.endswith(".js") else "text/css",
+                        headers={"Cache-Control": "public, max-age=3600"})
+
 # ===================================================================== GitHub sign-in (OAuth 2.0 code flow + PKCE + signed state)
 GH_ID = os.environ.get("IAUTH_GITHUB_CLIENT_ID", "").strip()
 GH_SECRET = os.environ.get("IAUTH_GITHUB_CLIENT_SECRET", "").strip()

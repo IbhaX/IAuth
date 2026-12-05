@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#090b12"><title>Security monitor · IbhaX</title>
 <style>
-:root{color-scheme:dark;--bg:#090b12;--ink:#f4f5fb;--mute:#9aa1b5;--line:#ffffff1c;--acc:#b7b3ff;--ok:#7ee7d4;--warn:#ffd479;--bad:#ff8f9b;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+:root{color-scheme:dark;--bg:#090b12;--ink:#f4f5fb;--mute:#9aa1b5;--line:color-mix(in srgb,var(--ink) 11%,transparent);--acc:#b7b3ff;--ok:var(--ibx-success,#7ee7d4);--warn:var(--ibx-warn,#ffd479);--bad:var(--ibx-error,#ff8f9b);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 15% 0,#2a2470 0,transparent 40%),radial-gradient(ellipse at 100% 60%,#0d4a4d 0,transparent 40%),var(--bg);color:var(--ink);font-size:14px}
 .wrap{width:min(1100px,100% - 28px);margin:0 auto;padding:26px 0 60px}
 header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}h1{margin:0;font-size:24px;letter-spacing:-.03em}p{margin:4px 0 0;color:var(--mute)}
-a.chip{border:1px solid var(--line);background:#ffffff0a;color:var(--ink);border-radius:11px;padding:9px 13px;text-decoration:none;font-weight:600;font-size:13px}a.chip:hover{border-color:#b7b3ff66}
+a.chip{border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink);border-radius:11px;padding:9px 13px;text-decoration:none;font-weight:600;font-size:13px}a.chip:hover{border-color:#b7b3ff66}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
 .stat{border:1px solid var(--line);border-radius:18px;background:linear-gradient(160deg,#151a2cf0,#0e1220f0);padding:16px}.stat b{display:block;font-size:30px;letter-spacing:-.03em}.stat span{color:var(--mute);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
 .stat.alert b{color:var(--bad)}.stat.good b{color:var(--ok)}
@@ -13,7 +13,7 @@ a.chip{border:1px solid var(--line);background:#ffffff0a;color:var(--ink);border
 table{width:100%;border-collapse:collapse;min-width:640px}th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:8px 10px}td{padding:11px 10px;border-top:1px solid var(--line);vertical-align:top}
 .tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:700;border:1px solid var(--line)}.tag.bad{color:var(--bad);border-color:#ff8f9b55;background:#ff8f9b12}.tag.warn{color:var(--warn);border-color:#ffd47955;background:#ffd47912}.tag.good{color:var(--ok);border-color:#7ee7d455;background:#7ee7d412}
 small{color:var(--mute)}
-</style></head><body><div class="wrap">
+</style><link rel="stylesheet" href="/ds/ibhax-ds.css?v=530e4bcb04"><script src="/ds/ibhax-ds.js?v=530e4bcb04" data-app="iauth"></script></head><body><div class="wrap">
 <header><div><h1>Security monitor</h1><p>Live view of sign-in risk, lockouts and protection coverage.</p></div><div style="display:flex;gap:8px"><a class="chip" href="/admin">Identity console</a><a class="chip" href="/account">My security</a></div></header>
 <section class="stats" id="stats"></section>
 <section class="panel"><table><thead><tr><th>When</th><th>Event</th><th>Account</th><th>Where</th><th>Details</th></tr></thead><tbody id="rows"></tbody></table></section>

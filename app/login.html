@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#090b12"><title>Sign in · IbhaX</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-:root{color-scheme:dark;--bg:#090b12;--ink:#f6f7fb;--mute:#9ca3b6;--line:#ffffff1f;--acc:#b7b3ff;--acc2:#7ee7d4;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+:root{color-scheme:dark;--bg:#090b12;--ink:#f6f7fb;--mute:#9ca3b6;--line:color-mix(in srgb,var(--ink) 12%,transparent);--acc:#b7b3ff;--acc2:var(--ibx-success,#7ee7d4);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;min-height:100svh;display:grid;place-items:center;overflow-x:hidden;background:var(--bg);color:var(--ink);padding:22px}
 .aurora{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
@@ -10,35 +10,35 @@ body{margin:0;min-height:100svh;display:grid;place-items:center;overflow-x:hidde
 .aurora i:nth-child(1){width:46vmax;height:46vmax;left:-12vmax;top:-14vmax;background:#3a31a8}
 .aurora i:nth-child(2){width:40vmax;height:40vmax;right:-10vmax;bottom:-12vmax;background:#0f6f72}
 .aurora i:nth-child(3){width:30vmax;height:30vmax;left:38%;top:42%;background:#5b2a86;opacity:.35}
-.grain{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.06;background-image:radial-gradient(#fff 1px,transparent 1px);background-size:3px 3px}
-.card{position:relative;z-index:1;width:min(440px,calc(100vw - 32px));padding:clamp(24px,6vw,38px);border:1px solid var(--line);border-radius:26px;background:linear-gradient(160deg,#151a2cf2,#0e1220f2);box-shadow:0 30px 120px #000a,inset 0 1px #ffffff14;text-align:center;overflow:hidden}
+.grain{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.06;background-image:radial-gradient(var(--ink) 1px,transparent 1px);background-size:3px 3px}
+.card{position:relative;z-index:1;width:min(440px,calc(100vw - 32px));padding:clamp(24px,6vw,38px);border:1px solid var(--line);border-radius:26px;background:linear-gradient(160deg,#151a2cf2,#0e1220f2);box-shadow:0 30px 120px #000a,inset 0 1px color-mix(in srgb,var(--ink) 8%,transparent);text-align:center;overflow:hidden}
 .card:before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(140deg,#b7b3ff66,transparent 35%,transparent 65%,#7ee7d466);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
-.mark{width:60px;height:60px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid #b7b3ff55;border-radius:18px;background:#1b1d36;box-shadow:0 0 40px #7c6cff33}
+.mark{width:60px;height:60px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid #b7b3ff55;border-radius:18px;background:var(--ibx-surface-3,#1b1d36);box-shadow:0 0 40px #7c6cff33}
 .mark svg{width:30px;height:30px;stroke:var(--acc);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .eyebrow{color:#aaa8d8;font-size:11px;letter-spacing:.2em;text-transform:uppercase}
 h1{font-size:27px;letter-spacing:-.04em;margin:12px 0 8px}h2{font-size:22px;letter-spacing:-.03em;margin:4px 0 8px}
 .sub{color:var(--mute);line-height:1.6;margin:0 0 24px;font-size:14px}
 .views{position:relative}.view[hidden]{display:none}
-.btn{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:54px;margin:0 auto 10px;padding:0 20px;border:1px solid #bec6dc47;border-radius:15px;background:linear-gradient(145deg,#252a38fa,#111521fa);color:#f7f8fc;font:650 15px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.01em;cursor:pointer;text-decoration:none;box-shadow:0 9px 26px #0005,inset 0 1px #ffffff17;transition:box-shadow .2s,background .2s,border-color .2s;will-change:transform}
-.btn:hover{border-color:#b7b3ff88;box-shadow:0 12px 30px #0007,0 0 0 3px #7c6cff1c,inset 0 1px #ffffff26}
+.btn{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:54px;margin:0 auto 10px;padding:0 20px;border:1px solid #bec6dc47;border-radius:15px;background:linear-gradient(145deg,#252a38fa,#111521fa);color:#f7f8fc;font:650 15px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.01em;cursor:pointer;text-decoration:none;box-shadow:0 9px 26px #0005,inset 0 1px color-mix(in srgb,var(--ink) 9%,transparent);transition:box-shadow .2s,background .2s,border-color .2s;will-change:transform}
+.btn:hover{border-color:#b7b3ff88;box-shadow:0 12px 30px #0007,0 0 0 3px #7c6cff1c,inset 0 1px color-mix(in srgb,var(--ink) 15%,transparent)}
 .btn:focus-visible,input:focus-visible,a:focus-visible,.link:focus-visible{outline:3px solid #aaa2ff;outline-offset:3px}
 .btn:disabled{opacity:.6;cursor:wait}.btn svg{width:22px;height:22px;flex:0 0 22px}
-.btn.primary{background:linear-gradient(145deg,#c9c6ff,#9a96f2);color:#17152c;border-color:transparent}
+.btn.primary{background:linear-gradient(145deg,#c9c6ff,#9a96f2);color:var(--ibx-on-accent,#17152c);border-color:transparent}
 .btn.passkey{background:#22233a;border-color:#aaa5ff55;color:#e8e7ff}
 .arrow{position:absolute;right:18px;color:#667085;font-size:18px}
 .or{display:flex;align-items:center;gap:12px;margin:16px 0 12px;color:#7d849a;font-size:12px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 .form{display:grid;gap:10px;text-align:left}.form label{display:grid;gap:6px;color:#b7bed0;font-size:12px}
-input{width:100%;min-height:48px;padding:0 14px;border:1px solid #ffffff22;border-radius:12px;background:#0b0f1c;color:var(--ink);font:15px system-ui;outline:none;transition:border-color .2s,box-shadow .2s}
+input{width:100%;min-height:48px;padding:0 14px;border:1px solid color-mix(in srgb,var(--ink) 13%,transparent);border-radius:12px;background:#0b0f1c;color:var(--ink);font:15px system-ui;outline:none;transition:border-color .2s,box-shadow .2s}
 input:focus{border-color:var(--acc);box-shadow:0 0 0 3px #7c6cff24}
 input.code{text-align:center;letter-spacing:.5em;font:600 24px ui-monospace,SFMono-Regular,Menlo,monospace;min-height:58px}
 .row{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:13px}
-.link{background:none;border:0;color:#c6c4ff;cursor:pointer;font:inherit;padding:4px;text-decoration:none}.link:hover{color:#fff}
+.link{background:none;border:0;color:#c6c4ff;cursor:pointer;font:inherit;padding:4px;text-decoration:none}.link:hover{color:var(--ink)}
 #error{min-height:22px;color:#ff9d9d;font-size:13px;margin-top:12px}
-.note{margin-top:20px;padding-top:16px;border-top:1px solid #ffffff14;font-size:11px;color:#777e91;line-height:1.7}.note a{color:#aaa8d8}
+.note{margin-top:20px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent);font-size:11px;color:#777e91;line-height:1.7}.note a{color:#aaa8d8}
 .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}.badges span{font-size:10.5px;letter-spacing:.04em;color:#9fe9dc;border:1px solid #7ee7d433;background:#7ee7d40d;border-radius:99px;padding:4px 9px}
 @media(max-width:480px){.card{padding:26px 18px}h1{font-size:24px}.sub{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body>
+</style><link rel="stylesheet" href="/ds/ibhax-ds.css?v=530e4bcb04"><script src="/ds/ibhax-ds.js?v=530e4bcb04" data-app="iauth"></script></head><body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
 <main class="card" id="card">
   <div class="mark" id="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="shield" d="M12 2.5 4.5 5.6v5.7c0 4.6 3.1 8.2 7.5 10.2 4.4-2 7.5-5.6 7.5-10.2V5.6z"/><path id="tick" d="m8.6 12.1 2.4 2.4 4.4-4.9"/></svg></div>
@@ -120,7 +120,7 @@ input.code{text-align:center;letter-spacing:.5em;font:600 24px ui-monospace,SFMo
   $("mfa-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("mfa-button");b.disabled=true;error.textContent="Verifying…";
     try{const r=await fetch("/api/v1/auth/mfa/verify",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({ticket,code:$("mfa-code").value})});
       const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"That code did not work");
-      if(d.recovery_used)error.style.color="#ffd479",error.textContent=`Recovery code used. ${d.recovery_remaining} left.`; done();
+      if(d.recovery_used)error.style.color="var(--ibx-warn,#ffd479)",error.textContent=`Recovery code used. ${d.recovery_remaining} left.`; done();
     }catch(x){fail(x.message);b.disabled=false;$("mfa-code").select();}});
 
   function init(){
