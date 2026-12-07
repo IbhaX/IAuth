@@ -1,13 +1,13 @@
 from __future__ import annotations
 import os, json, time, hmac, hashlib, base64, secrets, uuid
 from datetime import datetime, timezone
-from urllib.parse import urlparse
+from urllib.parse import urlparse, quote
 from pathlib import Path
 
 import asyncpg, httpx
 from fastapi import FastAPI, Request, HTTPException, Body
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, PlainTextResponse, FileResponse
 from webauthn import (generate_registration_options, verify_registration_response,
     generate_authentication_options, verify_authentication_response)
 from webauthn.helpers import options_to_json
@@ -15,6 +15,9 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, Authentica
     ResidentKeyRequirement, UserVerificationRequirement, PublicKeyCredentialDescriptor)
 
 BASE = Path(__file__).resolve().parent
+FRONTEND_DIST = BASE.parent / "frontend" / "dist"
+FRONTEND_PUBLIC = BASE.parent / "frontend" / "public"
+FRONTEND_LEGACY = BASE.parent / "frontend" / "legacy"
 DSN = os.environ.get("IAUTH_DATABASE_URL") or os.environ.get("DATABASE_URL") or os.environ.get("database_url", "")
 DSN = DSN.replace("postgresql+asyncpg://", "postgresql://", 1)
 SECRET = os.environ.get("IBHAX_SSO_SECRET", "")
@@ -28,10 +31,13 @@ TTL = 14 * 86400
 pool: asyncpg.Pool | None = None
 
 app = FastAPI(title="IbhaX Identity", version="1.0.0", docs_url=None, redoc_url=None, openapi_url=None)
+GLOBAL_404 = Path("/var/www/ibhax-404/index.html")
 app.add_middleware(CORSMiddleware, allow_origins=[
     "https://ibhax.com","https://www.ibhax.com","https://iauth.ibhax.com",
     "https://ichat.ibhax.com","https://iread.ibhax.com","https://idrive.ibhax.com",
-    "https://iblog.ibhax.com","https://isurvive.ibhax.com","https://iportfolio.ibhax.com"
+    "https://iblog.ibhax.com","https://isurvive.ibhax.com","https://iportfolio.ibhax.com",
+    "https://ilearn.ibhax.com","https://imonitor.ibhax.com","https://idroid.ibhax.com",
+    "https://istore.ibhax.com","https://iflow.ibhax.com","https://ikids.ibhax.com"
 ], allow_credentials=True, allow_methods=["GET","POST","PATCH","DELETE","OPTIONS"],
 allow_headers=["Content-Type","Authorization"])
 
@@ -143,6 +149,8 @@ ALLOWED_ORIGINS = {
     "https://ibhax.com", "https://www.ibhax.com", "https://auth.ibhax.com", "https://iauth.ibhax.com",
     "https://ichat.ibhax.com", "https://iread.ibhax.com", "https://idrive.ibhax.com", "https://iblog.ibhax.com",
     "https://isurvive.ibhax.com", "https://iportfolio.ibhax.com",
+    "https://ilearn.ibhax.com", "https://imonitor.ibhax.com", "https://idroid.ibhax.com",
+    "https://istore.ibhax.com", "https://iflow.ibhax.com",
 }
 DEVICE_COOKIE = "ibx_did"
 FRESH_SECONDS = 600          # how long a sign-in / re-confirmation counts as "just now" for sensitive actions
@@ -165,6 +173,11 @@ async def security_middleware(request: Request, call_next):
         if origin is None and request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
     response = await call_next(request)
+    # Browser navigations share the ecosystem-wide branded 404; API/fetch
+    # clients keep the original JSON response and status code.
+    if response.status_code == 404 and "text/html" in request.headers.get("accept", "") and GLOBAL_404.is_file():
+        return FileResponse(GLOBAL_404, status_code=404, media_type="text/html",
+                            headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"})
     for k, v in sec.SECURITY_HEADERS.items():
         response.headers.setdefault(k, v)
     if request.url.path.startswith("/api/") or request.url.path.startswith("/sso/"):
@@ -327,10 +340,159 @@ async def startup():
 async def shutdown():
     if pool: await pool.close()
 
+@app.get("/favicon.svg", include_in_schema=False)
+@app.get("/brand-icon.svg", include_in_schema=False)
+async def brand_icon():
+    from fastapi.responses import FileResponse
+    return FileResponse(BASE / "favicon.svg", media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+async def apple_touch_icon():
+    from fastapi.responses import FileResponse
+    candidate=FRONTEND_PUBLIC / "apple-touch-icon.png"
+    return FileResponse(candidate if candidate.is_file() else BASE / "apple-touch-icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+@app.get("/push-icon-192.png", include_in_schema=False)
+async def push_notification_icon():
+    from fastapi.responses import FileResponse
+    return FileResponse(BASE / "push-icon-192.png", media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
+
+
+@app.get("/__legacy/{name}", include_in_schema=False)
+async def legacy_page(name: str, request: Request):
+    allowed={"account":"account.html","admin":"admin.html","admin-security":"admin-security.html"}
+    if name not in allowed: raise HTTPException(404)
+    path=FRONTEND_LEGACY/allowed[name]
+    if not path.is_file(): raise HTTPException(404)
+    if name in {"account", "admin", "admin-security"}:
+        try:
+            identity=await current_identity(request)
+        except HTTPException:
+            raise HTTPException(401, "Sign-in required")
+        if name in {"admin", "admin-security"}:
+            require_admin(identity)
+    html=path.read_text()
+    if name=="account":
+        app_key,theme,scheme,theme_css=_invoker_theme(request,request.query_params.get("next", ""))
+        html=html.replace("__INVOKER_APP__",app_key).replace("__INVOKER_THEME__",theme).replace("__INVOKER_SCHEME__",scheme)
+        html=html.replace('<meta name="theme-color" content="#090b12">','<meta name="theme-color" content="'+THEME_PALETTES[theme][0]+'">')
+        html=html.replace("</head>","<style id=\"invoker-theme\">"+theme_css+"</style></head>")
+    return HTMLResponse(html,headers={"Cache-Control":"no-store"})
+
+@app.get("/assets/{name:path}", include_in_schema=False)
+async def frontend_asset(name: str):
+    path=(FRONTEND_DIST/"assets"/name).resolve()
+    if not path.is_relative_to((FRONTEND_DIST/"assets").resolve()) or not path.is_file(): raise HTTPException(404)
+    return FileResponse(path,headers={"Cache-Control":"public, max-age=31536000, immutable"})
+
+@app.get("/favicon.svg", include_in_schema=False)
+@app.get("/brand-icon.svg", include_in_schema=False)
+async def frontend_brand_asset(request: Request):
+    name="favicon.svg" if request.url.path.endswith("favicon.svg") else "brand-icon.svg"
+    path=FRONTEND_PUBLIC/name
+    if not path.is_file(): path=BASE/name
+    return FileResponse(path,media_type="image/svg+xml")
+
 @app.get("/healthz")
 async def healthz():
     async with pool.acquire() as c: await c.fetchval("SELECT 1")
     return {"ok":True,"service":"iauth","database":"connected"}
+
+APP_THEME_DEFAULTS = {
+    "ichat": "ember", "iread": "nova", "idrive": "aurora", "iblog": "aurora",
+    "isurvive": "forest", "ilearn": "dusk", "imonitor": "telemetry",
+    "iflow": "telemetry", "iportfolio": "terminal", "idroid": "aurora",
+    "ikids": "daylight", "istore": "daylight", "iphoto": "daylight",
+}
+THEME_SCHEMES = {
+    "aurora":"dark","ember":"dark","nova":"dark","ink":"dark","noir":"dark",
+    "stage":"dark","composio":"dark","forest":"dark","dusk":"dark",
+    "telemetry":"dark","terminal":"dark","daylight":"light","paper":"light",
+    "sepia":"light","mist":"light","dawn":"light","apple":"light","bmw":"light",
+    "meta":"light","elevenlabs":"light","dji":"light","expo":"light","figma":"light",
+    "slack":"light","notion":"light","field":"light","crayon":"light",
+}
+THEME_PALETTES = {
+    "aurora":("#06080f","#131828","#8b83ff"),
+    "ember":("#06080f","#17121b","#e28a79"),
+    "nova":("#0a0a0b","#17171a","#46d69a"),
+    "ink":("#080e0b","#121f17","#52b27f"),
+    "noir":("#0a0a0b","#17171b","#e3b86a"),
+    "stage":("#0d0b14","#1b1730","#8b7cf6"),
+    "composio":("#0f0f0f","#1e1e1e","#5968ff"),
+    "forest":("#0a0e0b","#18211b","#ff6b1a"),
+    "dusk":("#17161f","#2a2938","#7b6df0"),
+    "telemetry":("#090c11","#161c26","#6fe0ee"),
+    "terminal":("#05090b","#101a1e","#48e0a2"),
+    "daylight":("#f4f5f8","#ffffff","#4f46e5"),
+    "paper":("#fafaf8","#f4f4f1","#0c8a5e"),
+    "sepia":("#f3ead6","#f1e6cc","#1c5b3a"),
+    "mist":("#edf0f3","#e9edf1","#17636e"),
+    "dawn":("#f6ede7","#f3e6dc","#9a4028"),
+    "apple":("#ffffff","#f5f5f7","#0066cc"),
+    "bmw":("#ffffff","#fafafa","#1c69d4"),
+    "meta":("#ffffff","#f0f2f5","#0064e0"),
+    "elevenlabs":("#f5f5f5","#f0efed","#292524"),
+    "dji":("#ffffff","#f7f9fa","#0070d5"),
+    "expo":("#ffffff","#fafafa","#000000"),
+    "figma":("#ffffff","#f5f5f5","#000000"),
+    "slack":("#ffffff","#faf7f2","#4a154b"),
+    "notion":("#ffffff","#f7f7f5","#7c3aed"),
+    "field":("#f2f0e6","#fffffd","#d9540a"),
+    "crayon":("#fff9f0","#fff6e6","#5b4bdb"),
+}
+APP_HOSTS = {
+    "ichat":"ichat.ibhax.com","iread":"iread.ibhax.com","idrive":"idrive.ibhax.com",
+    "iblog":"iblog.ibhax.com","isurvive":"isurvive.ibhax.com","ilearn":"ilearn.ibhax.com",
+    "imonitor":"imonitor.ibhax.com","iflow":"iflow.ibhax.com","iportfolio":"iportfolio.ibhax.com",
+    "idroid":"idroid.ibhax.com","ikids":"ikids.ibhax.com","istore":"istore.ibhax.com",
+    "iphoto":"iphoto.ibhax.com",
+}
+def _invoker_theme(request: Request, next_url: str):
+    app_key = str(request.query_params.get("app") or "").strip().lower()
+    if app_key not in APP_HOSTS:
+        host = (urlparse(next_url).hostname or "").lower()
+        app_key = next((k for k,v in APP_HOSTS.items() if v == host), "")
+    if app_key not in APP_HOSTS:
+        app_key = "ibhax"
+    theme = str(request.query_params.get("theme") or "").strip().lower()
+    theme = {"dark": "aurora", "light": "daylight"}.get(theme, theme)
+    if theme not in THEME_SCHEMES:
+        try:
+            prefs = json.loads(request.cookies.get("ibx_prefs", "{}"))
+            candidate = str(prefs.get("t") or "").lower()
+            theme = candidate if candidate in THEME_SCHEMES else ""
+        except Exception:
+            theme = ""
+    if theme not in THEME_SCHEMES:
+        theme = APP_THEME_DEFAULTS.get(app_key, "aurora")
+    scheme = THEME_SCHEMES[theme]
+    bg, panel, accent = THEME_PALETTES[theme]
+    if scheme == "light":
+        ink, muted, field = "#18202d", "#657184", "#ffffff"
+        border, card, btn_ink = "#dce2eb", "#ffffff", "#18202d"
+        on_accent = "#ffffff" if theme in {"elevenlabs","notion"} else "#ffffff"
+    else:
+        ink, muted, field = "#f6f7fb", "#9ca3b6", "#0b0f1c"
+        border, card, btn_ink, on_accent = "#ffffff22", panel, "#f7f8fc", "#10121b"
+    style = (
+        f":root{{--bg:{bg};--ink:{ink};--mute:{muted};--line:{border};--acc:{accent};"
+        f"--acc2:{accent};--card:{card};--field:{field};--btn-ink:{btn_ink};--on-accent:{on_accent};"
+        f"--ibx-accent:{accent};--ibx-accent-2:{accent};--ibx-on-accent:{on_accent};--ibx-surface-3:{panel};--ibx-success:{accent};"
+        f"color-scheme:{scheme}}}"
+        "body{background:var(--bg);color:var(--ink)}"
+        ".card,.panel{background:var(--card);border-color:var(--line);box-shadow:0 24px 80px #0002}"
+        ".btn{background:var(--card);color:var(--ink);border-color:var(--line);box-shadow:0 8px 24px #0001}"
+        ".btn.primary{background:var(--acc);color:var(--on-accent);border-color:transparent}"
+        ".btn.passkey{background:color-mix(in srgb,var(--acc) 12%,var(--card));color:var(--ink);border-color:color-mix(in srgb,var(--acc) 35%,transparent)}"
+        "input{background:var(--field);color:var(--ink);border-color:var(--line)}"
+        ".form label{color:var(--mute)}.link{color:var(--acc)}.eyebrow{color:var(--acc)}"
+        ".mark{border-color:color-mix(in srgb,var(--acc) 40%,transparent);background:color-mix(in srgb,var(--acc) 12%,var(--card))}"
+        ".mark svg{stroke:var(--acc)}.note{border-color:var(--line);color:var(--mute)}"
+        ".note a{color:var(--acc)}.badges span{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 30%,transparent);background:color-mix(in srgb,var(--acc) 8%,transparent)}"
+        ".aurora{opacity:" + ("0" if scheme == "light" else ".45") + "}"
+    )
+    return app_key, theme, scheme, style
 
 @app.get("/sso/login",response_class=HTMLResponse)
 async def login(request: Request,next: str="https://ibhax.com/"):
@@ -341,8 +503,18 @@ async def login(request: Request,next: str="https://ibhax.com/"):
     if claims:
         try: await current_identity(request); return RedirectResponse(next,303)
         except HTTPException: pass
+    app_key, theme, scheme, theme_css = _invoker_theme(request, next)
+    if FRONTEND_DIST.joinpath("index.html").is_file():
+        html=FRONTEND_DIST.joinpath("index.html").read_text()
+        config=("<script>window.IAUTH_GOOGLE_CLIENT_ID="+json.dumps(GOOGLE_CLIENT_ID)+";window.IAUTH_GITHUB_ENABLED="+json.dumps(bool(GH_ID and GH_SECRET))+";window.IAUTH_NEXT="+json.dumps(next)+";window.IAUTH_APP="+json.dumps(app_key)+";window.IAUTH_THEME="+json.dumps(theme)+";</script>")
+        html=html.replace("</head>",config+"<style id=\"invoker-theme\">"+theme_css+"</style></head>")
+        return HTMLResponse(html,headers={"Cache-Control":"no-store"})
     html=(BASE/"login.html").read_text()
     html=html.replace("__GOOGLE_CLIENT_ID__",GOOGLE_CLIENT_ID).replace("__NEXT__",json.dumps(next)).replace("__GITHUB_ENABLED__","true" if (GH_ID and GH_SECRET) else "false")
+    html=html.replace("__INVOKER_APP__",app_key).replace("__INVOKER_THEME__",theme).replace("__INVOKER_SCHEME__",scheme)
+    html=html.replace('<meta name="theme-color" content="#090b12">', '<meta name="theme-color" content="'+THEME_PALETTES[theme][0]+'">')
+    html=html.replace("</head>", "<style id=" + chr(34) + "invoker-theme" + chr(34) + ">" + theme_css + "</style></head>")
+    html=html.replace('href="/account"','href="/account?app='+app_key+'&theme='+theme+'"')
     return HTMLResponse(html,headers={"Cache-Control":"no-store"})
 
 @app.post("/sso/google")
@@ -437,6 +609,56 @@ async def introspect(request: Request, body: dict=Body(default={})):
         await c.execute("UPDATE identity.sessions SET last_seen_at=now() WHERE jti_hash=$1 AND (last_seen_at IS NULL OR last_seen_at<now()-interval '5 minutes')",hashlib.sha256(str(claims.get("jti","")).encode()).hexdigest())
     return {"active":True,"sub":str(row["id"]),"email":row["email"],"name":row["name"],"role":row["role"]}
 
+@app.post("/api/v1/app/link")
+async def link_app_account(request: Request, body: dict = Body(...)):
+    supplied = request.headers.get("x-ibhax-app-secret", "")
+    if not SECRET or not hmac.compare_digest(supplied, SECRET):
+        raise HTTPException(401, "Invalid application service credential")
+    app_key = str(body.get("app_key") or "").strip().lower()
+    if app_key not in {"ichat", "idrive", "iblog", "iread", "iportfolio"}:
+        raise HTTPException(400, "Unsupported app key")
+    token = str(body.get("token") or "")
+    claims = decode(token)
+    if not claims:
+        raise HTTPException(401, "Invalid IAuth session")
+    try:
+        central_id = uuid.UUID(str(claims["sub"]))
+    except (KeyError, ValueError, TypeError):
+        raise HTTPException(401, "Invalid IAuth identity")
+    local_id = str(body.get("local_user_id") or "").strip()
+    local_email = str(body.get("local_email") or "").strip().lower()
+    local_role = str(body.get("local_role") or "user").strip()[:64]
+    local_status = str(body.get("local_status") or "active").strip().lower()
+    if not local_id or len(local_id) > 128 or not local_email or len(local_email) > 254:
+        raise HTTPException(400, "A local user ID and email are required")
+    if local_status not in {"active", "blocked", "disabled"}:
+        raise HTTPException(400, "Invalid local account status")
+    async with pool.acquire() as c:
+        async with c.transaction():
+            identity = await c.fetchrow(
+                """SELECT u.id,u.email,u.status
+                   FROM identity.users u
+                   JOIN identity.sessions s ON s.user_id=u.id
+                   WHERE u.id=$1 AND s.jti_hash=$2
+                     AND s.revoked_at IS NULL AND s.expires_at>now()""",
+                central_id,
+                hashlib.sha256(str(claims.get("jti", "")).encode()).hexdigest(),
+            )
+            if not identity or identity["status"] != "active":
+                raise HTTPException(401, "IAuth session expired or account disabled")
+            if str(identity["email"]).strip().lower() != local_email:
+                raise HTTPException(403, "Local account email does not match the IAuth identity")
+            await c.execute(
+                """INSERT INTO identity.app_accounts
+                   (user_id,app_key,local_user_id,local_email,local_role,local_status)
+                   VALUES($1,$2,$3,$4,$5,$6)
+                   ON CONFLICT(app_key,local_user_id) DO UPDATE SET
+                     user_id=EXCLUDED.user_id,local_email=EXCLUDED.local_email,
+                     local_role=EXCLUDED.local_role,local_status=EXCLUDED.local_status""",
+                central_id,app_key,local_id,local_email,local_role,local_status,
+            )
+    return {"ok": True, "app_key": app_key, "linked": True}
+
 @app.post("/api/v1/password/set")
 async def set_password(request: Request,body: dict=Body(...)):
     u=await current_identity(request); require_fresh(u)
@@ -472,7 +694,7 @@ async def logout_page(request: Request,return_to: str="https://ibhax.com/"):
     parsed=urlparse(target)
     if parsed.scheme!="https" or not parsed.hostname or not (parsed.hostname=="ibhax.com" or parsed.hostname.endswith(".ibhax.com")):
         target="https://ibhax.com/"
-    apps=["ichat","iread","idrive","iblog","isurvive","iportfolio","imonitor","iflow"]
+    apps=["ichat","iread","idrive","iblog","isurvive","iportfolio","imonitor","iflow","ilearn"]
     frames="".join(f'<iframe hidden src="https://{name}.ibhax.com/sso/logout-frame"></iframe>' for name in apps)
     html="""<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signing out · IbhaX</title>
     <style>body{margin:0;min-height:100svh;display:grid;place-items:center;background:#090b12;color:#f5f6fb;font:15px system-ui}.card{padding:30px;border:1px solid #ffffff20;border-radius:22px;background:#111522;text-align:center}p{color:#9ca3b6}</style>
@@ -560,26 +782,46 @@ async def passkey_auth_verify(request: Request,body: dict=Body(...)):
 
 @app.get("/sso/passkeys")
 async def passkeys_page(request: Request):
-    return RedirectResponse("/account#passkeys",303)
+    app_key, theme, _, _ = _invoker_theme(request, request.query_params.get("next", ""))
+    return RedirectResponse("/account?app="+app_key+"&theme="+theme+"#passkeys",303)
 
 @app.get("/account",response_class=HTMLResponse)
 async def account_page(request: Request):
     try: await current_identity(request)
     except HTTPException:
-        return RedirectResponse("/sso/login?next=https%3A%2F%2Fiauth.ibhax.com%2Faccount",303)
-    return HTMLResponse((BASE/"account.html").read_text(),headers={"Cache-Control":"no-store"})
+        app_key, theme, _, _ = _invoker_theme(request, request.query_params.get("next", ""))
+        target = "https://iauth.ibhax.com/account?app="+app_key+"&theme="+theme
+        return RedirectResponse("/sso/login?app="+app_key+"&theme="+theme+"&next="+quote(target, safe=""),303)
+    app_key, theme, scheme, theme_css = _invoker_theme(request, request.query_params.get("next",""))
+    if FRONTEND_DIST.joinpath("index.html").is_file():
+        html=FRONTEND_DIST.joinpath("index.html").read_text()
+        html=html.replace("</head>","<style id=\"invoker-theme\">"+theme_css+"</style></head>")
+        return HTMLResponse(html,headers={"Cache-Control":"no-store"})
+    html=(BASE/"account.html").read_text()
+    html=html.replace("__INVOKER_APP__",app_key).replace("__INVOKER_THEME__",theme).replace("__INVOKER_SCHEME__",scheme)
+    html=html.replace('<meta name="theme-color" content="#090b12">', '<meta name="theme-color" content="'+THEME_PALETTES[theme][0]+'">')
+    html=html.replace("</head>", "<style id=" + chr(34) + "invoker-theme" + chr(34) + ">" + theme_css + "</style></head>")
+    return HTMLResponse(html,headers={"Cache-Control":"no-store"})
 
-@app.get("/admin",response_class=HTMLResponse)
+@app.get("/",response_class=HTMLResponse)
 async def admin_console(request: Request):
+    """The iAuth administrator console is the canonical site homepage."""
     try:
         u=await current_identity(request)
     except HTTPException as exc:
         if exc.status_code==401:
             from urllib.parse import quote
-            return RedirectResponse("/sso/login?next="+quote("https://iauth.ibhax.com/admin",safe=""),status_code=303)
+            return RedirectResponse("/sso/login?next="+quote("https://iauth.ibhax.com/",safe=""),status_code=303)
         raise
     require_admin(u)
+    if FRONTEND_DIST.joinpath("index.html").is_file():
+        return HTMLResponse(FRONTEND_DIST.joinpath("index.html").read_text(),headers={"Cache-Control":"no-store"})
     return HTMLResponse((BASE/"admin.html").read_text(),headers={"Cache-Control":"no-store"})
+
+@app.get("/admin",include_in_schema=False)
+async def legacy_admin_redirect():
+    # Keep old bookmarks and links working while moving the console to /.
+    return RedirectResponse("/",status_code=308)
 
 @app.delete("/api/v1/passkeys/{credential_id}")
 async def delete_passkey(credential_id: str,request: Request):
@@ -1086,7 +1328,7 @@ async def admin_mfa_reset(user_id: str, request: Request):
 
 @app.get("/admin/security")
 async def admin_security_page():
-    return RedirectResponse("/admin#monitor", 303)
+    return RedirectResponse("/#monitor", 303)
 
 
 # ===================================================================== analytics
@@ -1289,6 +1531,12 @@ async def notify_send(request: Request, body: dict = Body(...)):
     async with pool.acquire() as c:
         rows = await _audience(c, audience, body.get("user_ids"), u["id"])
         if not rows: raise HTTPException(400, "That audience has no active people")
+        if push:
+            push_devices = int(await c.fetchval(
+                "SELECT count(*) FROM identity.push_subscriptions WHERE user_id=ANY($1::uuid[])",
+                [r["id"] for r in rows]) or 0)
+            if push_devices == 0:
+                raise HTTPException(409, "No devices are subscribed to push for this audience. Each person must open iAuth → Account → Push notifications → Turn on, then allow notifications in their browser.")
         if want_email:
             if len(rows) > EMAIL_DAILY_CAP: raise HTTPException(400, f"Email is limited to {EMAIL_DAILY_CAP} people at a time")
             used = int(await c.fetchval("SELECT COALESCE(sum(recipients),0) FROM identity.notifications WHERE channel IN ('email','both') AND created_at>now()-interval '24 hours'") or 0)
@@ -1459,7 +1707,7 @@ async def _deliver_push(nid, user_ids: list, data: dict):
 SW_JS = """self.addEventListener("install",e=>self.skipWaiting());
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("push",e=>{let d={};try{d=e.data.json()}catch(_){d={title:"IbhaX",body:e.data?e.data.text():""}}
-  e.waitUntil(self.registration.showNotification(d.title||"IbhaX",{body:d.body||"",icon:"/pwa-icon-v2-192.png",badge:"/pwa-icon-v2-192.png",tag:d.id||undefined,data:{url:d.url||"/account"}}))});
+  e.waitUntil(self.registration.showNotification(d.title||"IbhaX",{body:d.body||"",icon:"/push-icon-192.png?v=2",badge:"/push-icon-192.png?v=2",tag:d.id||undefined,data:{url:d.url||"/account"}}))});
 self.addEventListener("notificationclick",e=>{e.notification.close();let u;try{u=new URL((e.notification.data&&e.notification.data.url)||"/account",self.location.origin)}catch(_){u=new URL("/account",self.location.origin)}
   if(u.protocol!=="https:"||!(u.hostname==="ibhax.com"||u.hostname.endsWith(".ibhax.com")))u=new URL("/account",self.location.origin);
   e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(cs=>{for(const c of cs){if(c.url===u.href&&"focus" in c)return c.focus()}return self.clients.openWindow(u.href)}))});
@@ -1505,8 +1753,12 @@ async def push_test(request: Request):
     now = time.time()
     if now - _last_send.get("t" + u["id"], 0) < 5: raise HTTPException(429, "Please wait a few seconds")
     _last_send["t" + u["id"]] = now
+    async with pool.acquire() as c:
+        devices = int(await c.fetchval("SELECT count(*) FROM identity.push_subscriptions WHERE user_id=$1", uuid.UUID(u["id"])) or 0)
+    if not devices:
+        raise HTTPException(409, "This account has no registered push device. Open Account → Push notifications → Turn on, and allow notifications in your browser.")
     ok, failed = await push_to_users([uuid.UUID(u["id"])], {"id": "test", "title": "Push notifications are on", "body": "You'll get important IbhaX messages here.", "url": "https://iauth.ibhax.com/account"})
-    if not ok: raise HTTPException(502, "Couldn't reach this device. Try turning push off and on again.")
+    if not ok: raise HTTPException(502, "The push service rejected this device. Turn push off and on again, then retry.")
     return {"ok": True, "delivered": ok}
 
 

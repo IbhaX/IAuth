@@ -207,11 +207,11 @@ SECURITY_HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
     "Content-Security-Policy": (
         "default-src 'none'; worker-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; "
-        "style-src 'self' 'unsafe-inline' https://accounts.google.com; "
+        "script-src 'self' 'unsafe-inline' https://icdn.ibhax.com https://accounts.google.com https://apis.google.com https://www.gstatic.com; "
+        "style-src 'self' 'unsafe-inline' https://icdn.ibhax.com https://accounts.google.com https://fonts.googleapis.com; "
         "img-src 'self' data: https://*.googleusercontent.com https://accounts.google.com; "
-        "connect-src 'self' https://accounts.google.com; "
+        "connect-src 'self' https://icdn.ibhax.com https://accounts.google.com https://www.googleapis.com https://oauth2.googleapis.com; "
         "frame-src https://accounts.google.com https://*.ibhax.com; "
-        "font-src 'self' data:; "
+        "font-src 'self' data: https://icdn.ibhax.com https://fonts.gstatic.com; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'"),
 }

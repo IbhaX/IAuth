@@ -112,13 +112,14 @@ h2.sec{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--
 .menu{position:absolute;right:0;top:calc(100% + 8px);z-index:12;width:min(260px,calc(100vw - 28px));padding:8px;border-radius:16px;border:1px solid color-mix(in srgb,var(--ink) 17%,transparent);background:var(--ibx-surface-2,#12172a);box-shadow:0 24px 70px #000c}
 .menu .me{padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}.menu .me b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.menu .me small{color:var(--mute);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .menu a{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px}.menu a:hover{background:#b7b3ff1c}.menu a.out{color:var(--bad)}.menu a.out:hover{background:#ff8f9b18}.menu svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-</style><link rel="stylesheet" href="/ds/ibhax-ds.css?v=530e4bcb04"><script src="/ds/ibhax-ds.js?v=530e4bcb04" data-app="iauth" data-fab="0"></script></head><body>
+</style><link rel="stylesheet" href="/ds/ibhax-ds.css?v=global-20261206"><script src="/ds/ibhax-ds.js?v=global-20261206" data-app="iauth" data-fab="0"></script><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261207"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261207">
+</head><body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
 <aside class="rail" aria-label="Primary">
  <div class="logo"><div class="mark"><svg viewBox="0 0 24 24"><path d="M12 2.5 4.5 5.6v5.7c0 4.6 3.1 8.2 7.5 10.2 4.4-2 7.5-5.6 7.5-10.2V5.6z"/><path d="m8.6 12.1 2.4 2.4 4.4-4.9"/></svg></div><div><b>iAuth</b><span>Admin</span></div></div>
  <nav class="nav" id="nav"></nav>
- <div class="railfoot"><div class="who" id="who"><b>—</b>Administrator</div><a class="btn sm" href="/account">My security</a><a class="btn sm" id="out" href="/sso/logout?return=https%3A%2F%2Fibhax.com%2F">Sign out</a><div style="text-align:center;font-size:11px;color:var(--mute)"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div></div>
+ <div class="railfoot"><div class="who" id="who"><b>-</b>Administrator</div><a class="btn sm" href="/account">My security</a><a class="btn sm" id="out" href="/sso/logout?return=https%3A%2F%2Fibhax.com%2F">Sign out</a><div style="text-align:center;font-size:11px;color:var(--mute)"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div></div>
 </aside>
 <nav class="tabbar" id="tabbar" aria-label="Primary"></nav>
 
@@ -190,7 +191,7 @@ const dec=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(ato
 const enc=b=>{let s="";new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
 function toast(m,bad){const t=h("div",{class:"toast"+(bad?" bad":"")},m);$("toasts").append(t);if(ANIM)G.from(t,{y:14,autoAlpha:0,duration:.3});setTimeout(()=>t.remove(),3800)}
 function ago(t){if(!t)return"never";const s=(Date.now()-new Date(t))/1000;if(s<45)return"just now";if(s<3600)return Math.round(s/60)+"m ago";if(s<86400)return Math.round(s/3600)+"h ago";if(s<86400*30)return Math.round(s/86400)+"d ago";return new Date(t).toLocaleDateString()}
-const full=t=>t?new Date(t).toLocaleString():"—";
+const full=t=>t?new Date(t).toLocaleString():"-";
 function dayLabel(t){const d=new Date(t),n=new Date(),y=new Date(n-864e5);const same=(a,b)=>a.toDateString()===b.toDateString();return same(d,n)?"Today":same(d,y)?"Yesterday":d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}
 function ua(s){s=s||"";const b=/Edg\//.test(s)?"Edge":/OPR\//.test(s)?"Opera":/Firefox\//.test(s)?"Firefox":/Chrome\//.test(s)?"Chrome":/Safari\//.test(s)?"Safari":"";const o=/Windows/.test(s)?"Windows":/Android/.test(s)?"Android":/iPhone|iPad/.test(s)?"iOS":/Mac OS/.test(s)?"macOS":/Linux/.test(s)?"Linux":"";return[b,o].filter(Boolean).join(" on ")||"Unknown device"}
 const riskLvl=r=>r==null?null:(typeof r==="string"?r:(r>=60?"high":r>=30?"medium":"low"));
@@ -199,7 +200,7 @@ async function api(path,opt={}){
   const o={cache:"no-store",...opt};if(o.body&&!o.headers)o.headers={"Content-Type":"application/json"};
   const r=await fetch(path,o);let d={};try{d=await r.json()}catch{}
   if(r.status===403&&d.reauth&&!opt._retry){await reauth();return api(path,{...opt,_retry:1})}
-  if(r.status===401){location.replace("/sso/login?next="+encodeURIComponent(location.pathname+location.hash));throw Error("Sign-in required")}
+  if(r.status===401){location.replace("/sso/login?next="+encodeURIComponent(location.origin+location.pathname+location.search+location.hash));throw Error("Sign-in required")}
   if(!r.ok)throw Error(typeof d.detail==="string"?d.detail:"Something went wrong ("+r.status+")");return d}
 const post=(p,b)=>api(p,{method:"POST",body:JSON.stringify(b||{})});
 
@@ -404,7 +405,7 @@ function renderPreview(){const f=MSG.f,t=f.title.value.trim()||"Your title appea
   f.cnt.textContent=f.body.value.length+" / 2000"}
 let ct;async function refreshCount(){const box=$("msg-count");if(MSG.aud==="users"&&!MSG.picked.size){box.replaceChildren("Choose at least one person.");return}
   try{const r=await post("/api/v1/admin/notifications/audience",{audience:MSG.aud,user_ids:[...MSG.picked.keys()]});
-    box.replaceChildren(h("b",{},r.count+" "+(r.count===1?"person":"people")),r.sample.length?" · "+r.sample.join(", ")+(r.count>r.sample.length?"…":""):"",h("div",{style:"margin-top:5px;color:var(--mute);font-size:12px"},r.push_devices+" device"+(r.push_devices===1?"":"s")+" can receive push"))}catch(e){box.replaceChildren(e.message)}}
+    box.replaceChildren(h("b",{},r.count+" "+(r.count===1?"person":"people")),r.sample.length?" · "+r.sample.join(", ")+(r.count>r.sample.length?"…":""):"",h("div",{style:"margin-top:5px;color:var(--mute);font-size:12px"},r.push_devices+" device"+(r.push_devices===1?"":"s")+" can receive push",r.push_devices===0?h("div",{style:"margin-top:6px;color:var(--warn,#d97706);font-size:12px"},"Push is not deliverable yet. Users must enable it from Account → Push notifications and allow browser permission."):null))}catch(e){box.replaceChildren(e.message)}}
 function buildCompose(){const f=MSG.f={title:h("input",{class:"field",maxlength:"120",placeholder:"e.g. Scheduled maintenance tonight"}),body:h("textarea",{class:"field",maxlength:"2000",placeholder:"Write your message…"}),link:h("input",{class:"field",placeholder:"https://ibhax.com/… (optional)",inputmode:"url"}),cnt:h("span",{},"0 / 2000")};
   ["title","body","link"].forEach(k=>f[k].addEventListener("input",renderPreview));
   const lvl=h("div",{class:"lvl"}),seg=h("div",{class:"seg"}),pick=h("div",{class:"pick"}),sel=h("select",{class:"field"},...AUD.map(([k,l])=>h("option",{value:k},l)));

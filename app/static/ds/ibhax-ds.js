@@ -49,6 +49,7 @@
     iflow: { bg: '--bg', ink: '--text', line: '--line', acc: '--cyan', acc2: '--blue', panel: '--panel', eq: { dark: 'telemetry', light: 'telemetry' }, fab: true },
     iportfolio: { bg: '--bg', ink: '--text', line: '--line', acc: '--green', acc2: '--cyan', panel: '--panel', eq: { dark: 'terminal', light: 'terminal' }, fab: true },
     ibhax: { bg: '--night', ink: '--text', line: '--line', acc: '--violet', acc2: '--cyan', panel: '--night-2', eq: { dark: 'aurora', light: 'daylight' }, fab: true },
+    idroid: { bg: '--bg', ink: '--text', line: '--line', acc: '--accent', acc2: '--blue', panel: '--panel', attr: 'data-theme', fb: { dark: 'dark', light: 'light' }, valid: ['dark', 'light'], eq: { dark: 'aurora', light: 'daylight' }, fab: true },
     istore: { bg: '--bg', ink: '--ink', line: '--line', acc: '--g', acc2: '--g', panel: '--chip', eq: { dark: 'aurora', light: 'daylight' }, fab: true },
     iauth: { bg: '--bg', ink: '--ink', line: '--line', acc: '--acc', acc2: '--acc2', panel: '--bg', eq: { dark: 'aurora', light: 'daylight' }, fab: true }
   };
@@ -184,11 +185,11 @@
   function apply(p) {
     P = p;
     if (p.t) {
-      R.setAttribute('data-ibx-app', APP); R.setAttribute('data-ibx-theme', p.t); setNative(p.t);
+      R.setAttribute('data-ibx-app', APP); R.setAttribute('data-ibx-theme', p.t); R.setAttribute('data-ibx-scheme', MAP[p.t].scheme); setNative(p.t);
       if (p.a) { var v = accentVars(p.a); for (var k in v) R.style.setProperty(k, v[k]); }
       else ACCV.forEach(function (k) { R.style.removeProperty(k); });
     } else {
-      R.removeAttribute('data-ibx-theme'); ACCV.forEach(function (k) { R.style.removeProperty(k); }); restoreNative();
+      R.removeAttribute('data-ibx-theme'); R.removeAttribute('data-ibx-scheme'); ACCV.forEach(function (k) { R.style.removeProperty(k); }); restoreNative();
     }
     var eff = effectiveBg(p);
     if (eff && colors().ok) { R.setAttribute('data-ibx-bg', eff); paintLayer(eff); }
@@ -236,7 +237,7 @@
       REG.filter(function (r) { return r.scheme === grp[0]; }).forEach(function (r) {
         var b = tile(r.label, r.origin);
         b.pv.style.setProperty('--sb', r.sw[0]); b.pv.style.setProperty('--ss', r.sw[1]); b.pv.style.setProperty('--sa', r.sw[2]);
-        b.title = r.label + ' — ' + r.origin; g.appendChild(b); tiles[r.id] = b;
+        b.title = r.label + ' - ' + r.origin; g.appendChild(b); tiles[r.id] = b;
       });
       body.appendChild(g);
     });
@@ -322,7 +323,7 @@
      never touched the selector sees the app exactly as designed. */
   function ensureFab() {
     if (!C.fab || NOFAB || !D.body || D.querySelector('.ibx-fab')) return;
-    var wanted = Object.keys(P).length > 0;
+    var wanted = APP === 'istore' || APP === 'ibhax' || Object.keys(P).length > 0;
     try { wanted = wanted || localStorage.getItem('ibx-fab') === '1'; } catch (e) { /* ignore */ }
     if (!wanted) return;
     var f = el('button', 'ibx-fab'); f.type = 'button'; f.innerHTML = ICON;

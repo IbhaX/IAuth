@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IbhaX passkeys</title>
+<style>*{box-sizing:border-box}body{background:radial-gradient(ellipse at 15% 10%,#282452,transparent 40%),#090b12;color:#f5f6fb;font:16px system-ui;display:grid;place-items:center;min-height:100svh;margin:0;padding:20px}main{background:#111522;padding:28px;border:1px solid color-mix(in srgb,var(--ink) 13%,transparent);border-radius:20px;max-width:560px;width:100%}p{color:#a3a9ba}li{padding:12px 4px;border-bottom:1px solid color-mix(in srgb,var(--ink) 7%,transparent)}button{border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);background:#242941;color:#e7e7ff;border-radius:10px;padding:9px 12px;cursor:pointer}button.remove{margin-left:10px;background:#30202a;color:#ffb8c1}.primary{background:#c7c4ff;color:var(--ibx-on-accent,#17152c);font-weight:700;border:0}.links{display:flex;gap:15px;margin-top:20px;font-size:13px}a{color:#c7c4ff;text-decoration:none}#status{min-height:22px;font-size:13px}</style><link rel="stylesheet" href="/ds/ibhax-ds.css?v=global-20261206"><script src="/ds/ibhax-ds.js?v=global-20261206" data-app="iauth"></script><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261207"><link rel="apple-touch-icon" href="/brand-icon.svg?v=20261207">
+</head><body><main>
+<h1>Your IbhaX passkeys</h1><p>__EMAIL__</p><button class="primary" id="add-passkey">Add this device</button>
+<ul>__ITEMS__</ul><p id="status" role="status"></p><div class="links"><a href="/account">Account settings</a><a href="/sso/logout?return=https%3A%2F%2Fibhax.com%2F">Sign out</a></div>
+</main><script>
+const statusEl=document.getElementById('status'),add=document.getElementById('add-passkey');
+const dec=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(s+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));};
+const enc=b=>{let s='';new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+document.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this passkey?'))return;const r=await fetch('/api/v1/passkeys/'+encodeURIComponent(b.dataset.id),{method:'DELETE'});if(r.ok)location.reload();else statusEl.textContent='Could not remove passkey.'});
+add.onclick=async()=>{add.disabled=true;statusEl.textContent='Preparing secure registration…';try{
+ const r=await fetch('/sso/passkey/register/options',{method:'POST'}),d=await r.json();if(!r.ok)throw Error(d.detail||'Could not start registration');
+ const p=d.publicKey;p.challenge=dec(p.challenge);p.user.id=dec(p.user.id);(p.excludeCredentials||[]).forEach(x=>x.id=dec(x.id));
+ const cred=await navigator.credentials.create({publicKey:p});
+ const response={id:cred.id,rawId:enc(cred.rawId),type:cred.type,authenticatorAttachment:cred.authenticatorAttachment,clientExtensionResults:cred.getClientExtensionResults(),response:{attestationObject:enc(cred.response.attestationObject),clientDataJSON:enc(cred.response.clientDataJSON),transports:cred.response.getTransports?cred.response.getTransports():[]}};
+ const v=await fetch('/sso/passkey/register/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challenge_id:d.challenge_id,credential:response,label:'This device'})});const out=await v.json();if(!v.ok)throw Error(out.detail||'Passkey registration failed');statusEl.textContent='Passkey added successfully.';setTimeout(()=>location.reload(),800);
+ }catch(e){statusEl.textContent=e.name==='NotAllowedError'?'Passkey registration was cancelled.':e.message;add.disabled=false}};
+</script></body></html>

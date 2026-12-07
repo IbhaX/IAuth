@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en" data-invoker-app="__INVOKER_APP__" data-invoker-theme="__INVOKER_THEME__" data-invoker-scheme="__INVOKER_SCHEME__"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#090b12"><title>Sign in · IbhaX</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--ink:#f6f7fb;--mute:#9ca3b6;--line:color-mix(in srgb,var(--ink) 12%,transparent);--acc:#b7b3ff;--acc2:var(--ibx-success,#7ee7d4);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;min-height:100svh;display:grid;place-items:center;overflow-x:hidden;background:var(--bg);color:var(--ink);padding:22px}
+.aurora{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.aurora i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;will-change:transform}
+.aurora i:nth-child(1){width:46vmax;height:46vmax;left:-12vmax;top:-14vmax;background:#3a31a8}
+.aurora i:nth-child(2){width:40vmax;height:40vmax;right:-10vmax;bottom:-12vmax;background:#0f6f72}
+.aurora i:nth-child(3){width:30vmax;height:30vmax;left:38%;top:42%;background:#5b2a86;opacity:.35}
+.grain{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.06;background-image:radial-gradient(var(--ink) 1px,transparent 1px);background-size:3px 3px}
+.card{position:relative;z-index:1;width:min(440px,calc(100vw - 32px));padding:clamp(24px,6vw,38px);border:1px solid var(--line);border-radius:26px;background:linear-gradient(160deg,#151a2cf2,#0e1220f2);box-shadow:0 30px 120px #000a,inset 0 1px color-mix(in srgb,var(--ink) 8%,transparent);text-align:center;overflow:hidden}
+.card:before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(140deg,#b7b3ff66,transparent 35%,transparent 65%,#7ee7d466);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.mark{width:60px;height:60px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid #b7b3ff55;border-radius:18px;background:var(--ibx-surface-3,#1b1d36);box-shadow:0 0 40px #7c6cff33}
+.mark svg{width:30px;height:30px;stroke:var(--acc);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eyebrow{color:#aaa8d8;font-size:11px;letter-spacing:.2em;text-transform:uppercase}
+h1{font-size:27px;letter-spacing:-.04em;margin:12px 0 8px}h2{font-size:22px;letter-spacing:-.03em;margin:4px 0 8px}
+.sub{color:var(--mute);line-height:1.6;margin:0 0 24px;font-size:14px}
+.views{position:relative}.view[hidden]{display:none}
+.btn{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:54px;margin:0 auto 10px;padding:0 20px;border:1px solid #bec6dc47;border-radius:15px;background:linear-gradient(145deg,#252a38fa,#111521fa);color:#f7f8fc;font:650 15px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.01em;cursor:pointer;text-decoration:none;box-shadow:0 9px 26px #0005,inset 0 1px color-mix(in srgb,var(--ink) 9%,transparent);transition:box-shadow .2s,background .2s,border-color .2s;will-change:transform}
+.btn:hover{border-color:#b7b3ff88;box-shadow:0 12px 30px #0007,0 0 0 3px #7c6cff1c,inset 0 1px color-mix(in srgb,var(--ink) 15%,transparent)}
+.btn:focus-visible,input:focus-visible,a:focus-visible,.link:focus-visible{outline:3px solid #aaa2ff;outline-offset:3px}
+.btn:disabled{opacity:.6;cursor:wait}.btn svg{width:22px;height:22px;flex:0 0 22px}
+.btn.primary{background:linear-gradient(145deg,#c9c6ff,#9a96f2);color:var(--ibx-on-accent,#17152c);border-color:transparent}
+.btn.passkey{background:#22233a;border-color:#aaa5ff55;color:#e8e7ff}
+.arrow{position:absolute;right:18px;color:#667085;font-size:18px}
+.or{display:flex;align-items:center;gap:12px;margin:16px 0 12px;color:#7d849a;font-size:12px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.form{display:grid;gap:10px;text-align:left}.form label{display:grid;gap:6px;color:#b7bed0;font-size:12px}
+input{width:100%;min-height:48px;padding:0 14px;border:1px solid color-mix(in srgb,var(--ink) 13%,transparent);border-radius:12px;background:#0b0f1c;color:var(--ink);font:15px system-ui;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus{border-color:var(--acc);box-shadow:0 0 0 3px #7c6cff24}
+input.code{text-align:center;letter-spacing:.5em;font:600 24px ui-monospace,SFMono-Regular,Menlo,monospace;min-height:58px}
+.row{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:13px}
+.link{background:none;border:0;color:#c6c4ff;cursor:pointer;font:inherit;padding:4px;text-decoration:none}.link:hover{color:var(--ink)}
+#error{min-height:22px;color:#ff9d9d;font-size:13px;margin-top:12px}
+.note{margin-top:20px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent);font-size:11px;color:#777e91;line-height:1.7}.note a{color:#aaa8d8}
+.badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}.badges span{font-size:10.5px;letter-spacing:.04em;color:#9fe9dc;border:1px solid #7ee7d433;background:#7ee7d40d;border-radius:99px;padding:4px 9px}
+@media(max-width:480px){.card{padding:26px 18px}h1{font-size:24px}.sub{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style><link rel="stylesheet" href="/ds/ibhax-ds.css?v=global-20261206"><script src="/ds/ibhax-ds.js?v=global-20261206" data-app="iauth"></script><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261207"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261207">
+</head><body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<main class="card" id="card">
+  <div class="mark" id="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="shield" d="M12 2.5 4.5 5.6v5.7c0 4.6 3.1 8.2 7.5 10.2 4.4-2 7.5-5.6 7.5-10.2V5.6z"/><path id="tick" d="m8.6 12.1 2.4 2.4 4.4-4.9"/></svg></div>
+  <div class="eyebrow" id="eyebrow">One account · All IbhaX apps</div>
+  <h1 id="title">Sign in once</h1>
+  <p class="sub" id="sub">Access iChat, iRead, iDrive, iBlog, iSurvive and more. Your permissions stay separate in each app.</p>
+  <div class="views">
+    <section class="view" id="view-main">
+      <button class="btn" id="google-button" type="button" disabled>
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.66 5.94c4.48-4.14 7.12-10.24 7.12-17.59z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.66-5.94c-2.13 1.43-4.86 2.28-8.24 2.28-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        <span>Continue with Google</span><span class="arrow" aria-hidden="true">→</span>
+      </button>
+      <a class="btn" id="github-button" href="#" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="#f0f3f6"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.84 1.18 3.1 0 4.42-2.7 5.4-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        <span>Continue with GitHub</span><span class="arrow" aria-hidden="true">→</span>
+      </a>
+      <button class="btn passkey" id="passkey-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#c9c7ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="3.5"/><path d="M10.6 11.6 20 21M16 17l2.2-2.2M13.6 14.6l1.8-1.8"/></svg><span>Use a passkey · Fingerprint, face or key</span></button>
+      <div class="or"><span>or use your password</span></div>
+      <form class="form" id="password-form" autocomplete="on">
+        <label>Email address<input id="identity-email" type="email" autocomplete="username" required maxlength="320" placeholder="you@example.com"></label>
+        <label>Password<input id="identity-password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Your IbhaX password"></label>
+        <button class="btn primary" id="password-button" type="submit" style="margin-top:4px">Sign in</button>
+      </form>
+    </section>
+    <section class="view" id="view-mfa" hidden>
+      <form class="form" id="mfa-form" autocomplete="off">
+        <label id="mfa-label">6-digit code<input class="code" id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="••••••" required></label>
+        <button class="btn primary" id="mfa-button" type="submit">Verify and sign in</button>
+        <div class="row"><button class="link" type="button" id="mfa-toggle">Use a recovery code</button><button class="link" type="button" id="mfa-back">← Back</button></div>
+      </form>
+    </section>
+  </div>
+  <div id="error" role="alert"></div>
+  <div class="badges" aria-hidden="true"><span>Passkeys</span><span>Authenticator app</span><span>Adaptive risk checks</span></div>
+  <div class="note">Protected across *.ibhax.com · <a href="/account?app=__INVOKER_APP__&theme=__INVOKER_THEME__">Security center</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div>
+</main>
+<script src="/static/vendor/gsap.min.js"></script>
+<script>
+(() => {
+  const clientId="__GOOGLE_CLIENT_ID__", next=__NEXT__, githubOn=__GITHUB_ENABLED__;
+  const $=id=>document.getElementById(id);
+  const error=$("error"), card=$("card"), reduce=matchMedia("(prefers-reduced-motion: reduce)").matches, G=window.gsap&&!reduce?window.gsap:null;
+  let ticket=null, recovery=false, pushPermissionPromise=null;
+  const fail=m=>{error.textContent=m||"Sign-in failed. Please try again.";if(G)G.fromTo(card,{x:-9},{x:0,duration:.6,ease:"elastic.out(1,.25)"});};
+  // Ask only from a real sign-in gesture (browser requirement), then register after auth.
+  function requestPushPermission(){
+    if(!window.isSecureContext||!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window))return;
+    if(Notification.permission==="default")pushPermissionPromise=Notification.requestPermission().catch(()=>"default");
+    else pushPermissionPromise=Promise.resolve(Notification.permission);
+  }
+  async function enablePushAfterLogin(){
+    try{
+      if(pushPermissionPromise)await pushPermissionPromise;
+      if(!window.isSecureContext||!("Notification" in window)||Notification.permission!=="granted"||!("serviceWorker" in navigator)||!("PushManager" in window))return;
+      const reg=await navigator.serviceWorker.register("/sw.js",{scope:"/"}).then(()=>navigator.serviceWorker.ready);
+      let sub=await reg.pushManager.getSubscription();
+      if(!sub){
+        const k=await fetch("/api/v1/push/key",{credentials:"same-origin",cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.detail||"Push setup failed");return d.key;});
+        const raw=k.replace(/-/g,"+").replace(/_/g,"/");
+        const appKey=Uint8Array.from(atob(raw+"=".repeat((4-raw.length%4)%4)),c=>c.charCodeAt(0));
+        sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:appKey});
+      }
+      const saved=await fetch("/api/v1/push/subscribe",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(sub.toJSON())});
+      if(!saved.ok)throw Error("Could not save push subscription");
+    }catch(e){console.warn("Automatic push setup did not complete:",e);}
+  }
+  const q=new URLSearchParams(location.search); if(q.get("error")) fail(q.get("error"));
+  if(githubOn){const g=$("github-button");g.hidden=false;g.href="/sso/github/start?next="+encodeURIComponent(next);g.addEventListener("pointerdown",requestPushPermission);}
+  const done=async()=>{
+    await enablePushAfterLogin();
+    if(G){G.to("#tick",{strokeDashoffset:0,duration:.4});G.to(card,{scale:.97,autoAlpha:0,duration:.45,delay:.25,ease:"power2.in",onComplete:()=>location.replace(next)});}
+    else location.replace(next);
+  };
+
+  // ---- GSAP: entrance, drawing shield, floating aurora, magnetic buttons
+  if(G){
+    const sh=$("shield"), tk=$("tick"); [sh,tk].forEach(p=>{const l=p.getTotalLength();p.style.strokeDasharray=l;p.style.strokeDashoffset=l;});
+    G.to(".aurora i",{x:"random(-60,60)",y:"random(-50,50)",scale:"random(.9,1.15)",duration:"random(9,15)",ease:"sine.inOut",repeat:-1,yoyo:true,stagger:{each:2,from:"random"}});
+    const tl=G.timeline({defaults:{ease:"power3.out"}});
+    tl.from(card,{y:36,scale:.96,autoAlpha:0,duration:.8})
+      .from("#mark",{scale:.6,autoAlpha:0,duration:.6,ease:"back.out(2)"},"-=.5")
+      .to(sh,{strokeDashoffset:0,duration:.9,ease:"power2.inOut"},"-=.4")
+      .from(["#eyebrow","#title","#sub"],{y:14,autoAlpha:0,duration:.5,stagger:.08},"-=.7")
+      .from("#view-main > *",{y:16,autoAlpha:0,duration:.5,stagger:.07,clearProps:"transform,opacity,visibility"},"-=.35")
+      .from(".badges span,.note",{autoAlpha:0,y:8,duration:.4,stagger:.05},"-=.2");
+    if(matchMedia("(pointer:fine)").matches) document.querySelectorAll(".btn").forEach(b=>{
+      const mx=G.quickTo(b,"x",{duration:.4,ease:"power3"}),my=G.quickTo(b,"y",{duration:.4,ease:"power3"});
+      b.addEventListener("pointermove",e=>{const r=b.getBoundingClientRect();mx((e.clientX-r.left-r.width/2)*.05);my((e.clientY-r.top-r.height/2)*.12);});
+      b.addEventListener("pointerleave",()=>{mx(0);my(0);});
+    });
+  } else { $("tick").style.display="none"; }
+
+  function swap(from,to,title,sub){
+    const apply=()=>{from.hidden=true;to.hidden=false;$("title").textContent=title;$("sub").textContent=sub;error.textContent="";};
+    if(!G){apply();return;}
+    G.to([from,"#title","#sub"],{autoAlpha:0,y:-10,duration:.22,ease:"power2.in",onComplete:()=>{apply();
+      G.fromTo(["#title","#sub"],{autoAlpha:0,y:12},{autoAlpha:1,y:0,duration:.35,stagger:.06});
+      G.fromTo(to.children,{autoAlpha:0,y:16},{autoAlpha:1,y:0,duration:.4,stagger:.06,clearProps:"all"}); G.set(from,{autoAlpha:1,y:0});}});
+  }
+  function showMfa(t){ticket=t;swap($("view-main"),$("view-mfa"),"Two-step verification","Open your authenticator app and enter the 6-digit code for IbhaX.");setTimeout(()=>$("mfa-code").focus(),450);}
+  $("mfa-back").onclick=()=>{ticket=null;swap($("view-mfa"),$("view-main"),"Sign in once","Access iChat, iRead, iDrive, iBlog, iSurvive and more. Your permissions stay separate in each app.");$("identity-password").value="";};
+  $("mfa-toggle").onclick=()=>{recovery=!recovery;const c=$("mfa-code");c.value="";c.classList.toggle("code",!recovery);c.maxLength=recovery?12:9;c.placeholder=recovery?"XXXX-XXXX":"••••••";c.inputMode=recovery?"text":"numeric";
+    $("mfa-label").firstChild.textContent=recovery?"Recovery code":"6-digit code";$("mfa-toggle").textContent=recovery?"Use authenticator code":"Use a recovery code";c.focus();};
+
+  $("mfa-form").addEventListener("submit",async e=>{e.preventDefault();if(!pushPermissionPromise)requestPushPermission();const b=$("mfa-button");b.disabled=true;error.textContent="Verifying…";
+    try{const r=await fetch("/api/v1/auth/mfa/verify",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({ticket,code:$("mfa-code").value})});
+      const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"That code did not work");
+      if(d.recovery_used)error.style.color="var(--ibx-warn,#ffd479)",error.textContent=`Recovery code used. ${d.recovery_remaining} left.`; done();
+    }catch(x){fail(x.message);b.disabled=false;$("mfa-code").select();}});
+
+  function init(){
+    if(!window.google?.accounts?.id){setTimeout(init,150);return;}
+    if(!clientId){fail("Google sign-in is not configured.");return;}
+    $("google-button").addEventListener("pointerdown",requestPushPermission,{once:false});
+    google.accounts.id.initialize({client_id:clientId,callback:async response=>{
+      error.textContent="Verifying your Google account…";const button=$("google-button");button.disabled=true;
+      try{const r=await fetch("/sso/google",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({credential:response.credential})});
+        const d=await r.json();if(!r.ok)throw new Error(d.detail||"Google verification failed.");done();
+      }catch(e){fail(e.message);button.disabled=false;}
+    }});
+    const button=$("google-button");button.disabled=false;
+    const passkeyButton=$("passkey-button");
+    passkeyButton.disabled=!window.PublicKeyCredential||!navigator.credentials;
+    $("password-form").addEventListener("submit",async event=>{
+      event.preventDefault();requestPushPermission();const submit=$("password-button");submit.disabled=true;error.style.color="";error.textContent="Signing in…";
+      try{const result=await fetch("/api/v1/auth/password/login",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",
+          body:JSON.stringify({email:$("identity-email").value,password:$("identity-password").value})});
+        const data=await result.json().catch(()=>({}));
+        if(data.mfa_required){submit.disabled=false;error.textContent="";showMfa(data.ticket);return;}
+        if(!result.ok)throw Error(data.detail||"Sign-in failed");done();
+      }catch(e){fail(e.message);submit.disabled=false;}
+    });
+    passkeyButton.addEventListener("click",async()=>{
+      requestPushPermission();passkeyButton.disabled=true;error.style.color="";error.textContent="Waiting for your passkey…";
+      const decode=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));};
+      const encode=b=>{let s="";new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");};
+      try{const a=await fetch("/sso/passkey/auth/options",{method:"POST",headers:{"Content-Type":"application/json"}});
+        const d=await a.json();if(!a.ok)throw Error(d.detail||"Could not start passkey sign-in");
+        const p=d.publicKey;p.challenge=decode(p.challenge);(p.allowCredentials||[]).forEach(x=>x.id=decode(x.id));
+        const cred=await navigator.credentials.get({publicKey:p});
+        const response={id:cred.id,rawId:encode(cred.rawId),type:cred.type,authenticatorAttachment:cred.authenticatorAttachment,clientExtensionResults:cred.getClientExtensionResults(),response:{authenticatorData:encode(cred.response.authenticatorData),clientDataJSON:encode(cred.response.clientDataJSON),signature:encode(cred.response.signature),userHandle:cred.response.userHandle?encode(cred.response.userHandle):null}};
+        const v=await fetch("/sso/passkey/auth/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:d.challenge_id,credential:response})});
+        const out=await v.json();if(!v.ok)throw Error(out.detail||"Passkey verification failed");done();
+      }catch(e){fail(e.name==="NotAllowedError"?"Passkey sign-in was cancelled or timed out.":(e.message||"Passkey sign-in failed."));passkeyButton.disabled=false;}
+    });
+    // Google's own button (popup flow) rendered invisibly over our styled button.
+    const overlay=document.createElement("div");
+    overlay.style.cssText="position:absolute;inset:0;overflow:hidden;opacity:.01;z-index:2;border-radius:15px";
+    const inner=document.createElement("div");inner.style.cssText="transform-origin:0 0;position:absolute;left:0;top:0";
+    overlay.appendChild(inner);button.appendChild(overlay);
+    const w=Math.max(200,Math.min(400,Math.round(button.offsetWidth)));const h=Math.max(40,button.offsetHeight);
+    google.accounts.id.renderButton(inner,{type:"standard",theme:"outline",size:"large",text:"continue_with",width:w});
+    inner.style.transform="scaleY("+(h/40)+")";
+  }
+  init();
+})();
+</script></body></html>
