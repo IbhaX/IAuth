@@ -2,7 +2,7 @@ import React from'react';
 import{createRoot}from'react-dom/client';
 import{BrowserRouter,Route,Routes,useLocation}from'react-router-dom';
 import Login from './Login';
-const Account=React.lazy(()=>import('./Account'));
+const Account=React.lazy(()=>import('./account/AccountApp'));
 const Admin=React.lazy(()=>import('./Admin'));
 const AdminSecurity=React.lazy(()=>import('./AdminSecurity'));
 import './style.css';
@@ -10,7 +10,7 @@ import './style.css';
 function RouteView(){
   const {pathname}=useLocation();
   if(pathname==='/sso/login')return <Login/>;
-  if(pathname==='/account')return <React.Suspense fallback={null}><Account/></React.Suspense>;
+  if(pathname==='/account'||pathname.startsWith('/account/'))return <React.Suspense fallback={null}><Account/></React.Suspense>;
   if(pathname==='/')return <React.Suspense fallback={null}><Admin/></React.Suspense>;
   if(pathname==='/admin/security')return <React.Suspense fallback={null}><AdminSecurity/></React.Suspense>;
   return <React.Suspense fallback={null}><Account/></React.Suspense>;

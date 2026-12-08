@@ -334,6 +334,7 @@ async def startup():
         await c.execute(SCHEMA_V2)
         await c.execute(SCHEMA_NOTIFY)
         await c.execute(SCHEMA_PUSH)
+        await c.execute(_features.SCHEMA_FEATURES)
 
 @app.on_event("shutdown")
 async def shutdown():
@@ -761,14 +762,19 @@ async def passkey_auth_verify(request: Request,body: dict=Body(...)):
 @app.get("/sso/passkeys")
 async def passkeys_page(request: Request):
     app_key, theme, _, _ = _invoker_theme(request, request.query_params.get("next", ""))
-    return RedirectResponse("/account?app="+app_key+"&theme="+theme+"#passkeys",303)
+    return RedirectResponse("/account/security?app="+app_key+"&theme="+theme+"#passkeys",303)
+
+ACCOUNT_PAGES={"profile","security","devices","activity","apps","messages","privacy"}
 
 @app.get("/account",response_class=HTMLResponse)
-async def account_page(request: Request):
+@app.get("/account/{sub}",response_class=HTMLResponse)
+async def account_page(request: Request, sub: str = ""):
+    if sub and sub not in ACCOUNT_PAGES: raise HTTPException(404)
+    here="/account"+("/"+sub if sub else "")
     try: await current_identity(request)
     except HTTPException:
         app_key, theme, _, _ = _invoker_theme(request, request.query_params.get("next", ""))
-        target = "https://iauth.ibhax.com/account?app="+app_key+"&theme="+theme
+        target = "https://iauth.ibhax.com"+here+"?app="+app_key+"&theme="+theme
         return RedirectResponse("/sso/login?app="+app_key+"&theme="+theme+"&next="+quote(target, safe=""),303)
     app_key, theme, scheme, theme_css = _invoker_theme(request, request.query_params.get("next",""))
     if FRONTEND_DIST.joinpath("index.html").is_file():
@@ -1848,3 +1854,10 @@ async def github_callback(request: Request, code: str = "", state: str = "", err
     response.delete_cookie(GH_COOKIE, path="/sso/github", secure=True, httponly=True, samesite="lax")
     await issue_session(user, response, request, "github")
     return response
+
+
+# ===================================================================== account features (profile, analytics, devices, export)
+from types import SimpleNamespace as _NS
+from app import features as _features
+_features.register(app, _NS(pool=lambda: pool, current_identity=current_identity, require_admin=require_admin, require_fresh=require_fresh,
+    audit=audit, device_label=device_label, ua_browser=_ua_browser, ua_os=_ua_os, device_cookie=DEVICE_COOKIE, app_hosts=APP_HOSTS))

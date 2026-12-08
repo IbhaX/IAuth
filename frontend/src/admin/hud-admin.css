@@ -1,0 +1,15 @@
+/* HUD overlay for the admin console: purely visual, scoped to existing classes, theme-variable driven. */
+body{--hud:var(--ibx-success,#7ee7d4);--glow:color-mix(in srgb,var(--hud) 40%,transparent)}
+body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(color-mix(in srgb,var(--hud) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--hud) 5%,transparent) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 60% 20%,#000 10%,transparent 72%);-webkit-mask-image:radial-gradient(ellipse at 60% 20%,#000 10%,transparent 72%);animation:ahDrift 40s linear infinite}
+body:after{content:"";position:fixed;left:0;right:0;height:120px;top:-120px;z-index:0;pointer-events:none;background:linear-gradient(transparent,color-mix(in srgb,var(--hud) 7%,transparent),transparent);animation:ahSweep 10s linear infinite}
+.card,.tile{position:relative;border-color:color-mix(in srgb,var(--hud) 22%,var(--line))!important;overflow:hidden}
+.card:before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:.85;background:linear-gradient(var(--hud),var(--hud)) top left/12px 2px no-repeat,linear-gradient(var(--hud),var(--hud)) top left/2px 12px no-repeat,linear-gradient(var(--hud),var(--hud)) top right/12px 2px no-repeat,linear-gradient(var(--hud),var(--hud)) top right/2px 12px no-repeat,linear-gradient(var(--hud),var(--hud)) bottom left/12px 2px no-repeat,linear-gradient(var(--hud),var(--hud)) bottom left/2px 12px no-repeat,linear-gradient(var(--hud),var(--hud)) bottom right/12px 2px no-repeat,linear-gradient(var(--hud),var(--hud)) bottom right/2px 12px no-repeat}
+.tile strong{text-shadow:0 0 20px var(--glow);font-variant-numeric:tabular-nums}
+.card{transition:border-color .25s,transform .25s}.tile:hover{transform:translateY(-2px);border-color:var(--hud)!important}
+.view.on .card,.view.on .tile{animation:ahRise .55s both cubic-bezier(.2,.8,.2,1)}
+.view.on .grid>*:nth-child(2){animation-delay:.06s}.view.on .grid>*:nth-child(3){animation-delay:.12s}.view.on .grid>*:nth-child(4){animation-delay:.18s}.view.on .stack>*:nth-child(2){animation-delay:.08s}.view.on .stack>*:nth-child(3){animation-delay:.16s}.view.on .stack>*:nth-child(n+4){animation-delay:.24s}
+.ring .fg{filter:drop-shadow(0 0 8px var(--glow))}.rail a.on{box-shadow:inset 3px 0 0 var(--hud)}
+.chip.on{border-color:var(--hud)!important;box-shadow:0 0 14px color-mix(in srgb,var(--hud) 22%,transparent)}
+@keyframes ahDrift{to{transform:translate(44px,44px)}}@keyframes ahSweep{to{transform:translateY(calc(100vh + 240px))}}@keyframes ahRise{from{opacity:0;transform:translateY(14px)}}
+@media(max-width:760px){.card:before{opacity:.6}body:after{display:none}}
+@media(prefers-reduced-motion:reduce){body:before,body:after{animation:none}.view.on .card,.view.on .tile{animation:none}}
