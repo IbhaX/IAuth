@@ -3,6 +3,7 @@ import{createRoot}from'react-dom/client';
 import{BrowserRouter,Route,Routes,useLocation}from'react-router-dom';
 import Login from './Login';
 const Account=React.lazy(()=>import('./Account'));
+const AdminSecurity=React.lazy(()=>import('./AdminSecurity'));
 import './style.css';
 
 function LegacyPage({module}){
@@ -42,7 +43,7 @@ function RouteView(){
   if(pathname==='/sso/login')return <Login/>;
   if(pathname==='/account')return <React.Suspense fallback={null}><Account/></React.Suspense>;
   if(pathname==='/')return <LegacyPage module="admin"/>;
-  if(pathname==='/admin/security')return <LegacyPage module="admin-security"/>;
+  if(pathname==='/admin/security')return <React.Suspense fallback={null}><AdminSecurity/></React.Suspense>;
   return <React.Suspense fallback={null}><Account/></React.Suspense>;
 }
 function App(){return <BrowserRouter><Routes><Route path="*" element={<RouteView/>}/></Routes></BrowserRouter>;}
