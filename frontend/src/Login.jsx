@@ -113,7 +113,6 @@ export default function Login() {
       if (!window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const gsap = window.gsap; const card = document.getElementById('card');
       if (!card) return;
-      gsap.to('.aurora i', { x: 'random(-60,60)', y: 'random(-50,50)', scale: 'random(.9,1.15)', duration: 'random(9,15)', ease: 'sine.inOut', repeat: -1, yoyo: true, stagger: { each: 2, from: 'random' } });
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       tl.from(card, { y: 40, scale: .96, autoAlpha: 0, duration: .8 })
         .from('.hud', { autoAlpha: 0, y: -8, duration: .5 }, '-=.5')
@@ -187,7 +186,6 @@ export default function Login() {
   };
 
   return <div className="login-screen">
-    <div className="bg-grid" aria-hidden="true"/><div className="aurora" aria-hidden="true"><i/><i/><i/></div><div className="grain" aria-hidden="true"/><div className="scanlines" aria-hidden="true"/>
     <main className={`card${stage === 'identify' && drawerOpen ? ' compact' : ''}`} id="card" onPointerMove={spotlight}>
       <i className="cn tl" aria-hidden="true"/><i className="cn tr" aria-hidden="true"/><i className="cn bl" aria-hidden="true"/><i className="cn br" aria-hidden="true"/>
       <div className="hud" aria-hidden="true"><span>IAUTH <em>//</em> IDENTITY</span><span className="live"><i/>Encrypted</span></div>

@@ -214,3 +214,7 @@ body:has(.login-screen){margin:0;height:100dvh;overflow:hidden;background:var(--
   .login-screen,.login-screen *,.login-screen *:before,.login-screen *:after{animation:none!important;transition:none!important}
   .login-screen .ok circle,.login-screen .ok path{stroke-dashoffset:0!important}
 }
+
+/* plain backdrop: hide the shared animated background layer on the login screen */
+body:has(.login-screen) #ibx-bg,body:has(.login-screen) .ibx-lyr{display:none!important}
+body:has(.login-screen){background:var(--bg)}
