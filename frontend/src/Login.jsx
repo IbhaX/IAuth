@@ -143,7 +143,7 @@ export default function Login() {
     const host = googleButton.current;
     if (!gsiReady || !host || !window.google?.accounts?.id) return;
     host.querySelectorAll('.g-overlay').forEach(node => node.remove());
-    const overlay = document.createElement('div'); overlay.className = 'g-overlay'; overlay.style.cssText = 'position:absolute;inset:0;overflow:hidden;opacity:.01;z-index:2;border-radius:inherit';
+    const overlay = document.createElement('div'); overlay.className = 'g-overlay'; overlay.style.cssText = 'position:absolute;inset:0;overflow:hidden;opacity:.004;z-index:2;border-radius:inherit';
     const inner = document.createElement('div'); inner.style.cssText = 'transform-origin:0 0;position:absolute;left:0;top:0'; overlay.append(inner); host.append(overlay);
     const width = Math.max(200, Math.min(400, Math.round(host.offsetWidth))); const height = Math.max(40, host.offsetHeight);
     window.google.accounts.id.renderButton(inner, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', width });
@@ -188,7 +188,7 @@ export default function Login() {
 
   return <div className="login-screen">
     <div className="bg-grid" aria-hidden="true"/><div className="aurora" aria-hidden="true"><i/><i/><i/></div><div className="grain" aria-hidden="true"/><div className="scanlines" aria-hidden="true"/>
-    <main className="card" id="card" onPointerMove={spotlight}>
+    <main className={`card${stage === 'identify' && drawerOpen ? ' compact' : ''}`} id="card" onPointerMove={spotlight}>
       <i className="cn tl" aria-hidden="true"/><i className="cn tr" aria-hidden="true"/><i className="cn bl" aria-hidden="true"/><i className="cn br" aria-hidden="true"/>
       <div className="hud" aria-hidden="true"><span>IAUTH <em>//</em> IDENTITY</span><span className="live"><i/>Encrypted</span></div>
       <BrandMark/>
