@@ -1713,6 +1713,22 @@ self.addEventListener("notificationclick",e=>{e.notification.close();let u;try{u
   e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(cs=>{for(const c of cs){if(c.url===u.href&&"focus" in c)return c.focus()}return self.clients.openWindow(u.href)}))});
 """
 
+SW_JS += (BASE / "sw_core.js").read_text()
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+async def pwa_manifest():
+    return FileResponse(FRONTEND_PUBLIC / "manifest.webmanifest", media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
+
+@app.get("/offline.html", include_in_schema=False)
+async def pwa_offline():
+    return FileResponse(FRONTEND_PUBLIC / "offline.html", media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+@app.get("/icons/{name}", include_in_schema=False)
+async def pwa_icon(name: str):
+    path = (FRONTEND_PUBLIC / "icons" / name).resolve()
+    if not path.is_relative_to((FRONTEND_PUBLIC / "icons").resolve()) or not path.is_file(): raise HTTPException(404)
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
+
 @app.get("/sw.js", include_in_schema=False)
 async def service_worker():
     return PlainTextResponse(SW_JS, media_type="application/javascript", headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})

@@ -46,3 +46,5 @@ function RouteView(){
 }
 function App(){return <BrowserRouter><Routes><Route path="*" element={<RouteView/>}/></Routes></BrowserRouter>;}
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
+
+if('serviceWorker' in navigator&&window.isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{}));
