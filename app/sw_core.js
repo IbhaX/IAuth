@@ -1,7 +1,7 @@
 /* ibhax PWA core — appended to each app's service worker. Never caches HTML documents or API/auth calls. */
 const PWA_PREFIX='iauth', PWA_VERSION=PWA_PREFIX+'-v1', PWA_OFFLINE='/offline.html';
 const PWA_SKIP=["/api/", "/sso/github", "/sso/google", "/__legacy/"];                       // path prefixes that always go to the network
-const PWA_STATIC=["/assets/", "/ds/", "/static/vendor/", "/icons/"];                   // path prefixes treated as cacheable static files
+const PWA_STATIC=["/assets/","/ds/","/static/vendor/"];                   // path prefixes treated as cacheable static files
 self.addEventListener('install',e=>e.waitUntil(caches.open(PWA_VERSION).then(c=>c.addAll([PWA_OFFLINE])).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith(PWA_PREFIX+'-')&&k!==PWA_VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
