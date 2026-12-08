@@ -795,6 +795,8 @@ async def account_page(request: Request):
     app_key, theme, scheme, theme_css = _invoker_theme(request, request.query_params.get("next",""))
     if FRONTEND_DIST.joinpath("index.html").is_file():
         html=FRONTEND_DIST.joinpath("index.html").read_text()
+        html=html.replace('<html lang="en">','<html lang="en" data-invoker-app="'+app_key+'" data-invoker-theme="'+theme+'" data-invoker-scheme="'+scheme+'">',1)
+        html=html.replace('<meta name="theme-color" content="#090b12"/>','<meta name="theme-color" content="'+THEME_PALETTES[theme][0]+'"/>',1)
         html=html.replace("</head>","<style id=\"invoker-theme\">"+theme_css+"</style></head>")
         return HTMLResponse(html,headers={"Cache-Control":"no-store"})
     html=(BASE/"account.html").read_text()
