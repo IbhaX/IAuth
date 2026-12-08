@@ -17,7 +17,6 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, Authentica
 BASE = Path(__file__).resolve().parent
 FRONTEND_DIST = BASE.parent / "frontend" / "dist"
 FRONTEND_PUBLIC = BASE.parent / "frontend" / "public"
-FRONTEND_LEGACY = BASE.parent / "frontend" / "legacy"
 DSN = os.environ.get("IAUTH_DATABASE_URL") or os.environ.get("DATABASE_URL") or os.environ.get("database_url", "")
 DSN = DSN.replace("postgresql+asyncpg://", "postgresql://", 1)
 SECRET = os.environ.get("IBHAX_SSO_SECRET", "")
@@ -357,27 +356,6 @@ async def push_notification_icon():
     from fastapi.responses import FileResponse
     return FileResponse(BASE / "push-icon-192.png", media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
 
-
-@app.get("/__legacy/{name}", include_in_schema=False)
-async def legacy_page(name: str, request: Request):
-    allowed={"account":"account.html","admin":"admin.html","admin-security":"admin-security.html"}
-    if name not in allowed: raise HTTPException(404)
-    path=FRONTEND_LEGACY/allowed[name]
-    if not path.is_file(): raise HTTPException(404)
-    if name in {"account", "admin", "admin-security"}:
-        try:
-            identity=await current_identity(request)
-        except HTTPException:
-            raise HTTPException(401, "Sign-in required")
-        if name in {"admin", "admin-security"}:
-            require_admin(identity)
-    html=path.read_text()
-    if name=="account":
-        app_key,theme,scheme,theme_css=_invoker_theme(request,request.query_params.get("next", ""))
-        html=html.replace("__INVOKER_APP__",app_key).replace("__INVOKER_THEME__",theme).replace("__INVOKER_SCHEME__",scheme)
-        html=html.replace('<meta name="theme-color" content="#090b12">','<meta name="theme-color" content="'+THEME_PALETTES[theme][0]+'">')
-        html=html.replace("</head>","<style id=\"invoker-theme\">"+theme_css+"</style></head>")
-    return HTMLResponse(html,headers={"Cache-Control":"no-store"})
 
 @app.get("/assets/{name:path}", include_in_schema=False)
 async def frontend_asset(name: str):

@@ -1,2 +1,2 @@
-@tailwind base;@tailwind components;@tailwind utilities;html,body,#root{min-height:100%;margin:0;width:100%;}body{background:#090b12;}[data-legacy='true']{display:block;}
+@tailwind base;@tailwind components;@tailwind utilities;html,body,#root{min-height:100%;margin:0;width:100%;}body{background:#090b12;}
 .ring{box-shadow:none}
