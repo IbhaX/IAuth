@@ -35,3 +35,12 @@ t = f.retention_table({"2026-11-30": ["a", "b"]}, {"2026-11-30": {"a", "b"}, "20
 assert t == [{"week": "2026-11-30", "size": 2, "cells": [100, 50, None, None]}], t
 assert f._mask_ip("203.0.113.9") == "203.0.•.•" and f._mask_ip("2001:db8::1") == "2001:…"
 print("features tests passed")
+
+def test_resolve_app():
+    H = {"ichat": "ichat.ibhax.com", "iread": "iread.ibhax.com"}
+    from app.features import resolve_app
+    assert resolve_app("https://iauth.ibhax.com/sso/login?app=ichat", H) == "ichat"
+    assert resolve_app("https://iauth.ibhax.com/sso/login?next=https%3A%2F%2Firead.ibhax.com%2F", H) == "iread"
+    assert resolve_app("https://iauth.ibhax.com/sso/login?app=evil", H) == "ibhax"
+    assert resolve_app("", H, "https://ichat.ibhax.com/x") == "ichat"
+    assert resolve_app(None, H) == "ibhax"

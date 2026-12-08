@@ -251,15 +251,16 @@ async def issue_session(user: asyncpg.Record, response, request: Request, amr=No
     now = int(time.time()); jti = secrets.token_urlsafe(24); sid = uuid.uuid4()
     ua = request.headers.get("user-agent", "")[:256]
     methods = [method] + list(extra or [])
+    login_app = _features.resolve_app(request.headers.get("referer", ""), APP_HOSTS, getattr(request.state, "login_next", ""))
     async with pool.acquire() as c:
-        await c.execute("""INSERT INTO identity.sessions(id,user_id,jti_hash,expires_at,user_agent,ip,country,device_hash,last_seen_at,risk,methods)
-          VALUES($1,$2,$3,now()+($4::int * interval '1 second'),$5,$6,$7,$8,now(),$9,$10)""",
-          sid, user["id"], hashlib.sha256(jti.encode()).hexdigest(), ttl, ua, ip, country, dhash, risk.score, ",".join(methods))
+        await c.execute("""INSERT INTO identity.sessions(id,user_id,jti_hash,expires_at,user_agent,ip,country,device_hash,last_seen_at,risk,methods,app)
+          VALUES($1,$2,$3,now()+($4::int * interval '1 second'),$5,$6,$7,$8,now(),$9,$10,$11)""",
+          sid, user["id"], hashlib.sha256(jti.encode()).hexdigest(), ttl, ua, ip, country, dhash, risk.score, ",".join(methods), login_app)
         await c.execute("""INSERT INTO identity.devices(user_id,device_hash,user_agent,country,ip) VALUES($1,$2,$3,$4,$5)
           ON CONFLICT(user_id,device_hash) DO UPDATE SET last_seen_at=now(),user_agent=EXCLUDED.user_agent,country=EXCLUDED.country,ip=EXCLUDED.ip""",
           user["id"], dhash, ua, country, ip)
         await c.execute("UPDATE identity.users SET last_login_at=now(),updated_at=now() WHERE id=$1", user["id"])
-        await audit(c, user["id"], "login", request, method=method, amr=methods, risk=risk.score, level=risk.level, reasons=risk.reasons)
+        await audit(c, user["id"], "login", request, method=method, amr=methods, risk=risk.score, level=risk.level, reasons=risk.reasons, app=login_app)
     token = sign({"iss": "https://ibhax.com", "sub": str(user["id"]), "email": user["email"],
       "name": user["name"], "email_verified": True, "iat": now, "exp": now + ttl, "jti": jti, "amr": methods, "rl": risk.level})
     response.set_cookie(COOKIE, token, max_age=ttl, path="/", domain=COOKIE_DOMAIN, secure=True, httponly=True, samesite="lax")
@@ -928,7 +929,7 @@ async def admin_user_details(user_id: str, request: Request):
           WHERE user_id=$1 ORDER BY created_at DESC""",uid)
         passkeys=await c.fetch("""SELECT credential_id,label,device_type,backed_up,transports,created_at,last_used_at
           FROM identity.passkeys WHERE user_id=$1 ORDER BY created_at DESC""",uid)
-        sessions=await c.fetch("""SELECT id,created_at,expires_at,revoked_at,user_agent,country,ip,risk,methods,last_seen_at,
+        sessions=await c.fetch("""SELECT id,created_at,expires_at,revoked_at,user_agent,country,ip,risk,methods,last_seen_at,app,
           (revoked_at IS NULL AND expires_at>now()) active FROM identity.sessions
           WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100""",uid)
         apps=await c.fetch("""SELECT app_key,local_user_id,local_email,local_role,local_status,central_disabled,linked_at
@@ -1001,7 +1002,7 @@ async def admin_sessions(request: Request, limit: int=100):
     limit=max(10,min(limit,200))
     async with pool.acquire() as c:
         rows=await c.fetch("""SELECT s.id,s.user_id,u.email,u.name,s.created_at,s.expires_at,
-          s.revoked_at,s.user_agent,s.country,s.ip,s.risk,s.methods,s.last_seen_at,(s.revoked_at IS NULL AND s.expires_at>now()) active
+          s.revoked_at,s.user_agent,s.country,s.ip,s.risk,s.methods,s.last_seen_at,s.app,(s.revoked_at IS NULL AND s.expires_at>now()) active
           FROM identity.sessions s JOIN identity.users u ON u.id=s.user_id
           ORDER BY s.created_at DESC LIMIT $1""",limit)
     return {"sessions":[{**dict(r),"id":str(r["id"]),"user_id":str(r["user_id"])} for r in rows]}
@@ -1082,12 +1083,12 @@ async def security_passkeys(request: Request):
 async def security_sessions(request: Request):
     u = await current_identity(request)
     async with pool.acquire() as c:
-        rows = await c.fetch("""SELECT id,created_at,last_seen_at,expires_at,user_agent,ip,country,risk,methods FROM identity.sessions
+        rows = await c.fetch("""SELECT id,created_at,last_seen_at,expires_at,user_agent,ip,country,risk,methods,app FROM identity.sessions
           WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now() ORDER BY COALESCE(last_seen_at,created_at) DESC LIMIT 50""", uuid.UUID(u["id"]))
     def mask(ip: str) -> str:
         if ":" in ip: return ip.split(":")[0] + ":…"
         p = ip.split("."); return ".".join(p[:2] + ["•", "•"]) if len(p) == 4 else ""
-    return {"sessions": [{"id": str(r["id"]), "current": str(r["id"]) == u["session_id"], "device": device_label(r["user_agent"]),
+    return {"sessions": [{"id": str(r["id"]), "current": str(r["id"]) == u["session_id"], "device": device_label(r["user_agent"]), "app": r["app"],
         "country": r["country"], "ip": mask(r["ip"]), "created_at": r["created_at"], "last_seen_at": r["last_seen_at"] or r["created_at"],
         "expires_at": r["expires_at"], "risk": r["risk"], "methods": [m for m in r["methods"].split(",") if m]} for r in rows]}
 
@@ -1126,7 +1127,7 @@ async def security_activity(request: Request, limit: int = 40):
     for r in rows:
         m = r["metadata"] if isinstance(r["metadata"], dict) else json.loads(r["metadata"] or "{}")
         out.append({"event": r["event"], "at": r["created_at"], "method": m.get("method"), "level": m.get("level"),
-                    "reasons": m.get("reasons") or [], "country": m.get("country") or "", "device": device_label(m.get("ua", "")) if m.get("ua") else ""})
+                    "reasons": m.get("reasons") or [], "country": m.get("country") or "", "app": m.get("app") or "", "device": device_label(m.get("ua", "")) if m.get("ua") else ""})
     return {"events": out}
 
 # ---- step-up
@@ -1852,6 +1853,7 @@ async def github_callback(request: Request, code: str = "", state: str = "", err
     if user["status"] != "active": return _gh_fail("This IbhaX account is disabled.")
     response = RedirectResponse(safe_next(st.get("nx", "")), 303)
     response.delete_cookie(GH_COOKIE, path="/sso/github", secure=True, httponly=True, samesite="lax")
+    request.state.login_next = safe_next(st.get("nx", ""))
     await issue_session(user, response, request, "github")
     return response
 

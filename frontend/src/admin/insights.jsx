@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { HBars, Heatmap, PAL, Trend, longDay, shortDay } from '../charts.jsx';
+import { appName, HBars, Heatmap, PAL, Trend, longDay, shortDay } from '../charts.jsx';
 import { Skel, api, useAdmin } from './lib.jsx';
 
 const Card = ({ title, sub, children }) => <div className="card"><h3>{title}</h3><p className="sub">{sub}</p>{children}</div>;
@@ -31,6 +31,7 @@ export function Insights({ days, tab, tip }) {
   }
   return <div className="stack">
     <div className="grid g4"><K l="Accounts locked" v={d.locked_accounts} sub="too many attempts right now" /><K l="High-risk sessions" v={d.sessions.risky_active} sub="active right now" /><K l="Failure hotspots" v={d.failures_by_country.length} sub="countries with failed attempts" /><K l="Flag types" v={d.risk_reasons.length} sub={'seen in the last ' + d.days + ' days'} /></div>
+    {d.login_apps && d.login_apps.length > 0 && <div className="grid g2"><Card title="Sign-ins by app" sub={"Which app started the sign-in · last " + d.days + " days"}><HBars items={d.login_apps.map(a => ({ ...a, k: appName(a.k) }))} /></Card></div>}
     <div className="grid g2"><Card title="Where failed attempts come from" sub="Failed, blocked and wrong-code attempts by country"><HBars items={d.failures_by_country} /></Card>
       <Card title="Why sign-ins were flagged" sub="Risk signals on successful sign-ins"><HBars items={d.risk_reasons.map(r => ({ ...r, k: reason(r.k) }))} /></Card></div>
   </div>;

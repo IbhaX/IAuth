@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, flag } from '../account-api.js';
-import { Trend, shortDay, longDay, useTip } from '../charts.jsx';
+import { appName, Trend, shortDay, longDay, useTip } from '../charts.jsx';
 import { Delta, Kpi, Panel, Sk, evInfo, rel, useAcct, useCount } from './ui.jsx';
 
 const C = 2 * Math.PI * 76;
@@ -46,7 +46,7 @@ export default function Overview() {
         {an === null ? <Sk n={2} /> : an === false ? <p className="empty">Couldn't load activity.</p> : <Trend tip={tip} rows={rows} lines={[{ k: 'logins', label: 'Sign-ins', color: 'var(--hud)', area: true }, { k: 'failed', label: 'Failed', color: 'var(--bad)' }]} />}
         {tipNode}</Panel>
       <Panel title="Latest events" sub="Security activity on your account" right={<Link className="chip" to="/account/activity">View all</Link>}>
-        {!ev ? <Sk n={3} /> : !ev.length ? <p className="empty">Nothing yet.</p> : <ul className="tl">{ev.map((e, i) => { const [t, k] = evInfo(e.event); return <li key={i} className={e.event === 'login' && e.level && e.level !== 'low' ? 'warn' : k}><b>{t}</b><small>{[flag(e.country) + (e.country && e.country !== 'XX' ? e.country : ''), e.device, rel(e.at)].filter(Boolean).join(' · ')}</small></li>; })}</ul>}</Panel>
+        {!ev ? <Sk n={3} /> : !ev.length ? <p className="empty">Nothing yet.</p> : <ul className="tl">{ev.map((e, i) => { const [t, k] = evInfo(e.event); return <li key={i} className={e.event === 'login' && e.level && e.level !== 'low' ? 'warn' : k}><b>{t}</b><small>{[flag(e.country) + (e.country && e.country !== 'XX' ? e.country : ''), e.app && e.event === 'login' ? 'via ' + appName(e.app) : '', e.device, rel(e.at)].filter(Boolean).join(' · ')}</small></li>; })}</ul>}</Panel>
     </div>
     {P && P.completeness < 100 && <Panel title="Finish your profile" sub={P.completeness + '% complete'} right={<Link className="btn primary" to="/account/profile">Edit profile</Link>}><div className="pbar"><i style={{ width: P.completeness + '%' }} /></div></Panel>}
   </>;

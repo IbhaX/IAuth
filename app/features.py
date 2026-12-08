@@ -23,7 +23,34 @@ ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS location text NOT NULL DEFAU
 ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS website text NOT NULL DEFAULT '';
 ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS timezone text NOT NULL DEFAULT '';
 ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS avatar_hue smallint;
+ALTER TABLE identity.sessions ADD COLUMN IF NOT EXISTS app text NOT NULL DEFAULT '';
 """
+
+def resolve_app(referer, app_hosts, next_url=""):
+    """Which IbhaX app started a sign-in. Pure: referer/next are URLs, app_hosts maps key->host."""
+    from urllib.parse import urlparse, parse_qs
+    def from_url(u):
+        try:
+            pu = urlparse(u or "")
+        except Exception:
+            return ""
+        q = parse_qs(pu.query)
+        k = (q.get("app") or [""])[0].strip().lower()
+        if k in app_hosts:
+            return k
+        nxt = (q.get("next") or [""])[0]
+        for cand in (nxt, ):
+            h = (urlparse(cand).hostname or "").lower() if cand else ""
+            for key, host in app_hosts.items():
+                if h and h == host:
+                    return key
+        return ""
+    if next_url:
+        h = (urlparse(next_url).hostname or "").lower()
+        for key, host in app_hosts.items():
+            if h and h == host:
+                return key
+    return from_url(referer) or "ibhax"
 
 APP_INFO = {
     "ichat": ("iChat", "Chat"),
@@ -255,13 +282,15 @@ def register(app, d):
             logins = await c.fetch("""SELECT created_at,metadata FROM identity.audit_events WHERE user_id=$1 AND event='login'
                 AND created_at>now()-make_interval(days=>$2) ORDER BY created_at DESC LIMIT 2000""", uid, days)
             devices = int(await c.fetchval("SELECT count(*) FROM identity.devices WHERE user_id=$1", uid) or 0)
-        tallies: dict[str, dict] = {k: {} for k in ("methods", "countries", "browsers", "systems", "levels")}
+        tallies: dict[str, dict] = {k: {} for k in ("methods", "countries", "browsers", "systems", "levels", "apps")}
         flagged = 0
         for r in logins:
             m = _meta(r["metadata"])
             def bump(k, v):
                 tallies[k][v] = tallies[k].get(v, 0) + 1
             bump("methods", m.get("method") or "unknown")
+            if m.get("app"):
+                bump("apps", m["app"])
             bump("countries", m.get("country") or "Unknown")
             bump("levels", m.get("level") or "low")
             if m.get("level") not in (None, "low"):
@@ -280,7 +309,7 @@ def register(app, d):
                 "streak": {"current": cur, "longest": longest, "active_days": sum(flags)},
                 "login_times": [r["created_at"].isoformat() for r in logins],
                 "methods": L("methods"), "countries": L("countries"), "browsers": L("browsers", 6),
-                "systems": L("systems", 6), "levels": L("levels")}
+                "systems": L("systems", 6), "levels": L("levels"), "apps": L("apps", 12)}
 
     @app.get("/api/v1/security/devices")
     async def trusted_devices(request: Request):
@@ -366,6 +395,8 @@ def register(app, d):
               count(*) FILTER (WHERE revoked_at IS NULL AND expires_at>now() AND risk>=60) risky_active,
               count(*) FILTER (WHERE created_at>now()-make_interval(days=>$1)) created,
               count(*) FILTER (WHERE revoked_at>now()-make_interval(days=>$1)) revoked FROM identity.sessions""", days)
+            login_apps = await c.fetch("""SELECT metadata->>'app' k, count(*) n FROM identity.audit_events
+              WHERE event='login' AND COALESCE(metadata->>'app','')<>'' AND created_at>now()-make_interval(days=>$1) GROUP BY 1 ORDER BY 2 DESC LIMIT 12""", days)
             locked = int(await c.fetchval("SELECT count(*) FROM identity.auth_attempts WHERE locked_until>now()") or 0)
         grid = [[0] * 24 for _ in range(7)]
         for r in heat:
@@ -381,4 +412,4 @@ def register(app, d):
                 "failures_by_country": L(fails), "risk_reasons": L(reasons),
                 "adoption": [{"day": r["dy"].isoformat(), "people": int(r["people"]), "strong": int(r["strong"])} for r in adoption],
                 "app_links": [{"k": r["k"], "n": int(r["total"]), "fresh": int(r["fresh"])} for r in links],
-                "sessions": {k: int(v or 0) for k, v in dict(sess).items()}, "locked_accounts": locked}
+                "sessions": {k: int(v or 0) for k, v in dict(sess).items()}, "locked_accounts": locked, "login_apps": L(login_apps)}

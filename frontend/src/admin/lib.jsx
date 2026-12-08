@@ -31,7 +31,8 @@ const EV = { login: ['Signed in', 'good'], logout: ['Signed out', 'info'], login
 export const evName = e => (EV[e] || [e.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), 'info'])[0];
 export const evTone = e => (EV[e] || ['', 'info'])[1];
 export const evCat = e => (/^admin_/.test(e) ? 'admin' : /^(login|logout|register)$/.test(e) ? 'signin' : 'security');
-export function evDetail(e) { const m = e.metadata || {}, p = []; if (m.actor) p.push('by ' + m.actor); if (m.changes) p.push(Object.entries(m.changes).map(([k, v]) => k + ' → ' + v).join(', ')); if (m.country) p.push(m.country); if (m.ip) p.push(m.ip); if (m.method) p.push(m.method); if (m.level && m.level !== 'low') p.push(m.level + ' risk'); if ((m.reasons || []).length) p.push(m.reasons.join(', ')); return p.join(' · '); }
+export const appName = k => !k ? '' : k === 'ibhax' ? 'IbhaX' : 'i' + (k[1] || '').toUpperCase() + k.slice(2);
+export function evDetail(e) { const m = e.metadata || {}, p = []; if (m.app) p.push('via ' + appName(m.app)); if (m.actor) p.push('by ' + m.actor); if (m.changes) p.push(Object.entries(m.changes).map(([k, v]) => k + ' → ' + v).join(', ')); if (m.country) p.push(m.country); if (m.ip) p.push(m.ip); if (m.method) p.push(m.method); if (m.level && m.level !== 'low') p.push(m.level + ' risk'); if ((m.reasons || []).length) p.push(m.reasons.join(', ')); return p.join(' · '); }
 
 /* ---- small shared components ---- */
 export const ICON = { overview: 'M3 12 12 4l9 8M5 10v9h5v-5h4v5h5v-9', people: 'M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-4A3.5 3.5 0 0 0 5 17.5V19M10.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 19v-1a3 3 0 0 0-2-2.8M16 5.3a3 3 0 0 1 0 5.4', sessions: 'M4 6h16v10H4zM8 20h8M12 16v4', activity: 'M3 12h4l3-8 4 16 3-8h4', messages: 'M4 5h16v11H9l-5 4zM8 9.5h8M8 12.5h5', analytics: 'M4 20V11M10 20V4M16 20v-6M22 20H2', monitor: 'M12 3 5 6v5c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6z' };

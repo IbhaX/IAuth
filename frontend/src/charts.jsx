@@ -63,3 +63,5 @@ export function Heatmap({ grid, tip, unit = 'sign-ins', zone = '' }) {
     {grid.map((row, r) => row.map((n, h) => { const show = e => tip.show(e, days[r] + ' ' + String(h).padStart(2, '0') + ':00' + zone, [n + ' ' + unit]); return <rect key={r + '-' + h} className="hc" x={pl + h * cw + 1} y={pt + r * ch + 1} width={cw - 2} height={ch - 2} rx="3" style={{ fill: 'var(--hud,var(--ibx-success,#7ee7d4))', opacity: n ? 0.14 + 0.86 * n / mx : 0.05, animationDelay: ((r * 24 + h) * 4) + 'ms' }} onMouseMove={show} onTouchStart={show} onMouseLeave={tip.hide} onTouchEnd={() => setTimeout(tip.hide, 1200)} />; }))}
   </svg></div>;
 }
+
+export const appName = k => !k ? '' : k === 'ibhax' ? 'IbhaX' : 'i' + (k[1] || '').toUpperCase() + k.slice(2);

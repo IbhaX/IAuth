@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, flag } from '../account-api.js';
-import { Donut, HBars, Heatmap, Trend, longDay, shortDay, useTip } from '../charts.jsx';
+import { appName, Donut, HBars, Heatmap, Trend, longDay, shortDay, useTip } from '../charts.jsx';
 import { Delta, Kpi, Panel, Sk, evInfo, rel } from './ui.jsx';
 
 const MODES = { password: 'Password', google: 'Google', github: 'GitHub', webauthn: 'Passkey', unknown: 'Unknown' };
@@ -42,6 +42,7 @@ export default function Activity() {
       <Panel title="When you sign in" sub="By weekday and hour, in your local time"><Heatmap grid={grid} tip={tip} zone="" /></Panel>
       <div className="g3">
         <Panel title="Places" sub="Where sign-ins came from"><HBars items={an.countries.map(c => ({ ...c, k: flag(c.k) + c.k }))} /></Panel>
+        {an.apps && an.apps.length > 0 && <Panel title="Apps you signed in to" sub="Which IbhaX app started each sign-in"><HBars items={an.apps.map(a => ({ ...a, k: appName(a.k) }))} /></Panel>}
         <Panel title="Browsers" sub="Reported by your devices"><HBars items={an.browsers} /></Panel>
         <Panel title="Systems" sub="Reported by your devices"><HBars items={an.systems} /></Panel>
       </div>
@@ -53,7 +54,7 @@ export default function Activity() {
     {top}
     <Panel title="Security timeline" sub="Sign-ins, changes to your protection, and anything that looked risky." right={<div className="chips">{FILTERS.map(([k, l]) => <button key={k} className={'chip' + (k === flt ? ' on' : '')} onClick={() => setFlt(k)}>{l}</button>)}</div>}>
       {!events ? <Sk n={3} /> : !shown.length ? <p className="empty">Nothing matches this filter.</p> : <ul className="tl">{shown.map((e, i) => { const [t, k] = evInfo(e.event); const lvl = e.event === 'login' && e.level && e.level !== 'low' ? 'warn' : k;
-        return <li key={i} className={lvl}><b>{t + (e.method && e.event === 'login' ? ' · ' + e.method : '')}</b><small>{[flag(e.country) + (e.country && e.country !== 'XX' ? e.country : ''), e.device, rel(e.at)].filter(Boolean).join(' · ')}</small>{e.reasons && e.reasons.length > 0 && e.level !== 'low' && <small style={{ color: 'var(--warn)' }}>Flagged: {e.reasons.join(', ')}</small>}</li>; })}</ul>}
+        return <li key={i} className={lvl}><b>{t + (e.method && e.event === 'login' ? ' · ' + e.method : '')}</b><small>{[flag(e.country) + (e.country && e.country !== 'XX' ? e.country : ''), e.app && e.event === 'login' ? 'via ' + appName(e.app) : '', e.device, rel(e.at)].filter(Boolean).join(' · ')}</small>{e.reasons && e.reasons.length > 0 && e.level !== 'low' && <small style={{ color: 'var(--warn)' }}>Flagged: {e.reasons.join(', ')}</small>}</li>; })}</ul>}
       {events && events.length >= limit && limit < 100 && <div className="actions"><button className="btn" onClick={() => setLimit(100)}>Load more</button></div>}
     </Panel>
     {tipNode}

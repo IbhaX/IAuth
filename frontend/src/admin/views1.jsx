@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Chips, Empty, EvRow, Skel, Tile, ago, api, arr, dayLabel, evCat, evDetail, evName, evTone, full, post, riskLvl, ua, useAdmin } from './lib.jsx';
+import { appName, Chips, Empty, EvRow, Skel, Tile, ago, api, arr, dayLabel, evCat, evDetail, evName, evTone, full, post, riskLvl, ua, useAdmin } from './lib.jsx';
 
 /* ---------------- Overview ---------------- */
 export function Overview() {
@@ -47,7 +47,7 @@ export function SessionCard({ s, uid, inDrawer, onChanged }) {
   return <div className="row scard" style={{ alignItems: 'stretch', cursor: 'default' }}>
     <div className="top">{!inDrawer && <div className="av">{(s.name || s.email || '?')[0]}</div>}<div className="t"><b>{inDrawer ? ua(s.user_agent) : (s.name || s.email)}</b><small>{inDrawer ? 'Started ' + full(s.created_at) : ua(s.user_agent) + ' · ' + s.email}</small></div>
       <div className="badges">{s.active ? <span className="b">live</span> : <span className="b off">{s.revoked_at ? 'revoked' : 'expired'}</span>}{lv && lv !== 'low' && <span className={'b ' + (lv === 'high' ? 'bad' : 'warn')}>{lv} risk</span>}</div></div>
-    <div className="meta">{s.country && <span>{'📍 ' + s.country}</span>}{s.ip && <span>{s.ip}</span>}{ms.length > 0 && <span>{ms.join(' + ')}</span>}<span>{'Active ' + ago(s.last_seen_at || s.created_at)}</span></div>
+    <div className="meta">{s.app && <span>{'via ' + appName(s.app)}</span>}{s.country && <span>{'📍 ' + s.country}</span>}{s.ip && <span>{s.ip}</span>}{ms.length > 0 && <span>{ms.join(' + ')}</span>}<span>{'Active ' + ago(s.last_seen_at || s.created_at)}</span></div>
     {s.active && <div className="acts">{!inDrawer && <button className="btn sm" onClick={() => { location.hash = '#people/' + (s.user_id || uid); }}>View person</button>}<button className="btn sm danger" onClick={revoke}>Revoke</button></div>}
   </div>;
 }
