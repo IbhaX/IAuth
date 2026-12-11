@@ -379,10 +379,11 @@ async def healthz():
     return {"ok":True,"service":"iauth","database":"connected"}
 
 APP_THEME_DEFAULTS = {
-    "ichat": "ember", "iread": "nova", "idrive": "aurora", "iblog": "aurora",
+    "ibhax": "nova", "ichat": "ember", "iread": "nova", "idrive": "aurora", "iblog": "aurora",
     "isurvive": "forest", "ilearn": "dusk", "imonitor": "telemetry",
     "iflow": "telemetry", "iportfolio": "terminal", "idroid": "aurora",
     "ikids": "daylight", "istore": "daylight", "iphoto": "daylight",
+    "idbai": "terminal", "idecision": "stage",
 }
 THEME_SCHEMES = {
     "aurora":"dark","ember":"dark","nova":"dark","ink":"dark","noir":"dark",
@@ -426,7 +427,8 @@ APP_HOSTS = {
     "iblog":"iblog.ibhax.com","isurvive":"isurvive.ibhax.com","ilearn":"ilearn.ibhax.com",
     "imonitor":"imonitor.ibhax.com","iflow":"iflow.ibhax.com","iportfolio":"iportfolio.ibhax.com",
     "idroid":"idroid.ibhax.com","ikids":"ikids.ibhax.com","istore":"istore.ibhax.com",
-    "iphoto":"iphoto.ibhax.com",
+    "iphoto":"iphoto.ibhax.com", "idbai":"idbai.ibhax.com",
+    "idecision":"idecision.ibhax.com",
 }
 def _invoker_theme(request: Request, next_url: str):
     app_key = str(request.query_params.get("app") or "").strip().lower()
@@ -580,14 +582,16 @@ async def introspect(request: Request, body: dict=Body(default={})):
     claims=decode(token)
     if not claims: raise HTTPException(401,"Invalid identity session")
     async with pool.acquire() as c:
-        row=await c.fetchrow("""SELECT u.id,u.email,u.name,u.role,u.status
+        row=await c.fetchrow("""SELECT u.id,u.email,u.name,u.role,u.status,s.reauth_at,s.created_at session_created
           FROM identity.users u JOIN identity.sessions s ON s.user_id=u.id
           WHERE u.id=$1 AND s.jti_hash=$2 AND s.revoked_at IS NULL AND s.expires_at>now()""",
           uuid.UUID(claims["sub"]),hashlib.sha256(str(claims.get("jti","")).encode()).hexdigest())
     if not row or row["status"]!="active": raise HTTPException(401,"Identity session revoked or account disabled")
     async with pool.acquire() as c:
         await c.execute("UPDATE identity.sessions SET last_seen_at=now() WHERE jti_hash=$1 AND (last_seen_at IS NULL OR last_seen_at<now()-interval '5 minutes')",hashlib.sha256(str(claims.get("jti","")).encode()).hexdigest())
-    return {"active":True,"sub":str(row["id"]),"email":row["email"],"name":row["name"],"role":row["role"]}
+    # Seconds since the last passkey / password re-confirmation of this session (None if never). Lets apps gate sensitive actions.
+    _t=row["reauth_at"]; _since=int((datetime.now(timezone.utc)-_t).total_seconds()) if _t else None
+    return {"active":True,"sub":str(row["id"]),"email":row["email"],"name":row["name"],"role":row["role"],"reauth_age":_since}
 
 @app.post("/api/v1/app/link")
 async def link_app_account(request: Request, body: dict = Body(...)):
@@ -595,7 +599,7 @@ async def link_app_account(request: Request, body: dict = Body(...)):
     if not SECRET or not hmac.compare_digest(supplied, SECRET):
         raise HTTPException(401, "Invalid application service credential")
     app_key = str(body.get("app_key") or "").strip().lower()
-    if app_key not in {"ichat", "idrive", "iblog", "iread", "iportfolio"}:
+    if app_key not in {"ichat", "idrive", "iblog", "iread", "iportfolio", "idbai", "idecision"}:
         raise HTTPException(400, "Unsupported app key")
     token = str(body.get("token") or "")
     claims = decode(token)
@@ -1038,9 +1042,9 @@ async def admin_audit(request: Request, limit: int=100):
 # ===================================================================== security routes (v2)
 @app.get("/static/vendor/{name}", include_in_schema=False)
 async def vendor_asset(name: str):
-    if name not in ("gsap.min.js", "ScrollTrigger.min.js"): raise HTTPException(404, "Not found")
+    if name not in ("gsap.min.js", "ScrollTrigger.min.js", "offline-fx.js"): raise HTTPException(404, "Not found")
     return PlainTextResponse((BASE / "static" / "vendor" / name).read_text(),
-        media_type="application/javascript", headers={"Cache-Control": "public, max-age=604800, immutable"})
+        media_type="application/javascript", headers={"Cache-Control": "no-cache" if name == "offline-fx.js" else "public, max-age=604800, immutable"})
 
 async def _user_row(c, uid: str):
     return await c.fetchrow("SELECT * FROM identity.users WHERE id=$1", uuid.UUID(uid))
@@ -1183,6 +1187,34 @@ async def security_reauth_passkey(request: Request, body: dict = Body(...)):
         await c.execute("UPDATE identity.sessions SET reauth_at=now() WHERE id=$1", uuid.UUID(u["session_id"]))
         await audit(c, uid, "reauth", request, method="passkey")
     return {"ok": True}
+
+REAUTH_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Confirm it's you · IbhaX</title>
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#090b12;color:#f4f5fb;font:15px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;padding:20px}
+.c{width:min(420px,100%);padding:28px;border:1px solid #ffffff1c;border-radius:18px;background:linear-gradient(160deg,#151a2c,#0e1220);box-shadow:0 20px 60px #0009;text-align:center}
+h1{font-size:20px;margin:0 0 6px}p{color:#9aa1b5;margin:0 0 20px}button{width:100%;min-height:46px;border:0;border-radius:12px;font:700 15px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;background:linear-gradient(145deg,#cbc8ff,#9d99f4);color:#17152c}button:disabled{opacity:.6}
+.e{color:#ff8f9b;min-height:22px;margin-top:14px;font-size:13px}a{color:#b7b3ff}</style></head><body><div class="c"><h1>Confirm it's you</h1><p>__WHO__ needs your passkey before it shows or copies a secret value.</p>
+<button id="go">Use passkey</button><div class="e" id="e"></div></div>
+<script>const NEXT=__NEXT__;const $=id=>document.getElementById(id);
+const dec=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0))};
+const enc=b=>{let s="";new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")};
+const J={"Content-Type":"application/json"};
+$("go").onclick=async()=>{const b=$("go"),e=$("e");b.disabled=true;e.textContent="";
+ try{const a=await fetch("/sso/passkey/auth/options",{method:"POST",headers:J});const d=await a.json();if(!a.ok)throw Error(d.detail||"Could not start");
+  const p=d.publicKey;p.challenge=dec(p.challenge);const c=await navigator.credentials.get({publicKey:p});
+  const r={id:c.id,rawId:enc(c.rawId),type:c.type,authenticatorAttachment:c.authenticatorAttachment,clientExtensionResults:c.getClientExtensionResults(),response:{authenticatorData:enc(c.response.authenticatorData),clientDataJSON:enc(c.response.clientDataJSON),signature:enc(c.response.signature),userHandle:c.response.userHandle?enc(c.response.userHandle):null}};
+  const v=await fetch("/api/v1/security/reauth/passkey",{method:"POST",headers:J,credentials:"same-origin",body:JSON.stringify({challenge_id:d.challenge_id,credential:r})});
+  const o=await v.json().catch(()=>({}));if(v.status===401&&!o.ok&&/sign-in/i.test(o.detail||""))location.href="/sso/login?next="+encodeURIComponent(location.href);
+  if(!v.ok)throw Error(o.detail||"Passkey check failed");location.replace(NEXT);
+ }catch(x){e.textContent=x.name==="NotAllowedError"?"Cancelled or timed out. Try again.":(x.message||"Failed");b.disabled=false}};</script></body></html>"""
+
+@app.get("/sso/reauth", response_class=HTMLResponse)
+async def sso_reauth_page(request: Request, next: str = "https://ibhax.com/"):
+    nxt = safe_next(next)
+    try: await current_identity(request)
+    except HTTPException: return RedirectResponse("/sso/login?next=" + quote(str(request.url), safe=""), 303)
+    host = urlparse(nxt).hostname or "This app"
+    html = REAUTH_PAGE.replace("__NEXT__", json.dumps(nxt)).replace("__WHO__", host.replace("<", ""))
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 # ---- authenticator app (TOTP) + recovery codes
 async def _issue_recovery(c, uid) -> list[str]:
@@ -1421,6 +1453,16 @@ CREATE TABLE IF NOT EXISTS identity.notification_receipts (
  read_at timestamptz, PRIMARY KEY (notification_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS notif_receipts_user ON identity.notification_receipts (user_id, read_at);
+CREATE TABLE IF NOT EXISTS identity.app_welcome_templates (
+ app_key text PRIMARY KEY, title text NOT NULL, body text NOT NULL,
+ enabled boolean NOT NULL DEFAULT true, updated_by uuid REFERENCES identity.users(id) ON DELETE SET NULL,
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS identity.app_welcome_sent (
+ app_key text NOT NULL, user_id uuid NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
+ notification_id uuid REFERENCES identity.notifications(id) ON DELETE SET NULL,
+ sent_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(app_key,user_id)
+);
 """
 
 SMTP = {k: os.environ.get("SMTP_" + k, "").strip() for k in ("HOST", "PORT", "USERNAME", "PASSWORD", "FROM", "USE_TLS", "TIMEOUT")}
@@ -1483,6 +1525,7 @@ async def _deliver(nid, msgs: list):
 async def _audience(c, audience: str, ids, actor_id: str):
     base = "SELECT id,email,name FROM identity.users WHERE status='active'"
     if audience == "all": return await c.fetch(base)
+    if audience == "idrive": return await c.fetch(base + " AND EXISTS(SELECT 1 FROM identity.app_accounts a WHERE a.user_id=users.id AND a.app_key='idrive' AND a.central_disabled=false)")
     if audience == "admins": return await c.fetch(base + " AND role='admin'")
     if audience == "no_strong": return await c.fetch(base + " AND NOT totp_enabled AND NOT EXISTS(SELECT 1 FROM identity.passkeys p WHERE p.user_id=users.id)")
     if audience == "dormant": return await c.fetch(base + " AND (last_login_at IS NULL OR last_login_at<now()-interval '30 days')")
@@ -1592,6 +1635,106 @@ async def my_notification_read(nid: str, request: Request):
         await c.execute("UPDATE identity.notification_receipts SET read_at=COALESCE(read_at,now()) WHERE notification_id=$1 AND user_id=$2", n, uuid.UUID(u["id"]))
     return {"ok": True}
 
+
+# ===================================================================== app notifications bridge (service-to-service; app identity only)
+def _require_app_secret(request: Request) -> None:
+    supplied = request.headers.get("x-ibhax-app-secret", "")
+    if not SECRET or not hmac.compare_digest(supplied, SECRET):
+        raise HTTPException(401, "Invalid application service credential")
+
+@app.get("/api/v1/admin/apps/idrive/welcome")
+async def idrive_welcome_template_get(request: Request):
+    actor = await current_identity(request); require_admin(actor)
+    async with pool.acquire() as c:
+        row = await c.fetchrow("SELECT title,body,enabled,updated_at FROM identity.app_welcome_templates WHERE app_key='idrive'")
+    return dict(row) if row else {"title":"Welcome to iDrive, {{first_name}}!", "body":"We're delighted to have you here. Your journey towards becoming a safer, more confident driver starts today.\n\nExplore interactive driving lessons, road signs, hazard scenarios and realistic vehicle simulations. Learn at your own pace, keep exploring and celebrate every milestone.\n\nHappy learning!\nTeam iDrive", "enabled":True, "updated_at":None}
+
+@app.put("/api/v1/admin/apps/idrive/welcome")
+async def idrive_welcome_template_put(request: Request, body: dict = Body(...)):
+    actor = await current_identity(request); require_admin(actor); require_fresh(actor)
+    title = _line(body.get("title"), 120)
+    message = str(body.get("body") or "").replace("\r", "").strip()[:2000]
+    enabled = bool(body.get("enabled", True))
+    if not title or not message: raise HTTPException(400, "Add a welcome title and message")
+    if any(x not in ("first_name", "name", "app_name") for x in re.findall(r"{{\s*([a-z_]+)\s*}}", title+message)):
+        raise HTTPException(400, "Unsupported welcome-message variable")
+    async with pool.acquire() as c:
+        await c.execute("""INSERT INTO identity.app_welcome_templates(app_key,title,body,enabled,updated_by,updated_at)
+          VALUES('idrive',$1,$2,$3,$4,now()) ON CONFLICT(app_key) DO UPDATE SET title=EXCLUDED.title,body=EXCLUDED.body,enabled=EXCLUDED.enabled,updated_by=EXCLUDED.updated_by,updated_at=now()""", title, message, enabled, uuid.UUID(actor["id"]))
+    return {"ok":True,"title":title,"body":message,"enabled":enabled}
+
+@app.post("/api/v1/apps/idrive/welcome")
+async def idrive_send_welcome(request: Request, body: dict = Body(...)):
+    _require_app_secret(request)
+    local_id = str(body.get("local_user_id") or "").strip()
+    if not local_id or len(local_id)>128: raise HTTPException(400,"Invalid local user id")
+    async with pool.acquire() as c:
+        async with c.transaction():
+            identity = await c.fetchrow("""SELECT u.id,u.name,u.email FROM identity.users u
+              JOIN identity.app_accounts a ON a.user_id=u.id
+              WHERE a.app_key='idrive' AND a.local_user_id=$1 AND a.central_disabled=false AND u.status='active'""", local_id)
+            if not identity: raise HTTPException(404,"Active iDrive identity link not found")
+            template = await c.fetchrow("SELECT title,body,enabled FROM identity.app_welcome_templates WHERE app_key='idrive'")
+            if template and not template["enabled"]: return {"ok":True,"sent":False,"reason":"disabled"}
+            claimed = await c.fetchval("INSERT INTO identity.app_welcome_sent(app_key,user_id) VALUES('idrive',$1) ON CONFLICT DO NOTHING RETURNING user_id", identity["id"])
+            if not claimed: return {"ok":True,"sent":False,"reason":"already_sent"}
+            title = template["title"] if template else "Welcome to iDrive, {{first_name}}!"
+            message = template["body"] if template else "We're delighted to have you here. Your journey towards becoming a safer, more confident driver starts today.\n\nExplore interactive driving lessons, road signs, hazard scenarios and realistic vehicle simulations. Learn at your own pace, keep exploring and celebrate every milestone.\n\nHappy learning!\nTeam iDrive"
+            name = (identity["name"] or identity["email"].split('@')[0]).strip()
+            first = name.split()[0] if name else "there"
+            def fill(value: str) -> str:
+                return re.sub(r"{{\s*(first_name|name|app_name)\s*}}", lambda m: {"first_name":first,"name":name,"app_name":"iDrive"}[m.group(1)], value)
+            title, message = fill(title), fill(message)
+            nid = await c.fetchval("""INSERT INTO identity.notifications(title,body,level,link,audience,channel,created_by,recipients,email_state,push)
+              VALUES($1,$2,'success','https://idrive.ibhax.com/','idrive','inapp',NULL,1,'none',true) RETURNING id""", title, message)
+            await c.execute("INSERT INTO identity.notification_receipts(notification_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING", nid, identity["id"])
+            await c.execute("UPDATE identity.app_welcome_sent SET notification_id=$2 WHERE app_key='idrive' AND user_id=$1", identity["id"], nid)
+    task = asyncio.create_task(_deliver_push(nid, [identity["id"]], {"id":str(nid),"title":title,"body":message[:140],"url":"https://idrive.ibhax.com/"}))
+    _bg.add(task); task.add_done_callback(_bg.discard)
+    return {"ok":True,"sent":True,"notification_id":str(nid)}
+
+@app.get("/api/v1/apps/idrive/notifications")
+async def idrive_notifications(request: Request, local_user_id: str):
+    _require_app_secret(request)
+    async with pool.acquire() as c:
+        uid = await c.fetchval("""SELECT u.id FROM identity.users u JOIN identity.app_accounts a ON a.user_id=u.id
+          WHERE a.app_key='idrive' AND a.local_user_id=$1 AND a.central_disabled=false AND u.status='active'""", local_user_id)
+        if not uid: raise HTTPException(404,"Active iDrive identity link not found")
+        rows = await c.fetch("""SELECT n.id,n.title,n.body,n.level,n.link,n.created_at,(r.read_at IS NOT NULL) read
+          FROM identity.notification_receipts r JOIN identity.notifications n ON n.id=r.notification_id
+          WHERE r.user_id=$1 AND n.audience IN ('idrive','all') ORDER BY n.created_at DESC LIMIT 30""", uid)
+        unread = int(await c.fetchval("""SELECT count(*) FROM identity.notification_receipts r
+          JOIN identity.notifications n ON n.id=r.notification_id
+          WHERE r.user_id=$1 AND r.read_at IS NULL AND n.audience IN ('idrive','all')""",uid) or 0)
+    return {"unread":unread,"items":[{**dict(r),"id":str(r["id"])} for r in rows]}
+
+@app.post("/api/v1/apps/idrive/notifications/{nid}/read")
+async def idrive_notification_read(nid: str, request: Request, body: dict = Body(default={})):
+    _require_app_secret(request)
+    local_id = str(body.get("local_user_id") or "").strip()
+    try: notification_id = uuid.UUID(nid)
+    except ValueError: raise HTTPException(400,"Invalid notification id")
+    async with pool.acquire() as c:
+        uid = await c.fetchval("""SELECT u.id FROM identity.users u JOIN identity.app_accounts a ON a.user_id=u.id
+          WHERE a.app_key='idrive' AND a.local_user_id=$1 AND a.central_disabled=false AND u.status='active'""", local_id)
+        if not uid: raise HTTPException(404,"Active iDrive identity link not found")
+        await c.execute("""UPDATE identity.notification_receipts SET read_at=COALESCE(read_at,now())
+          WHERE notification_id=$1 AND user_id=$2 AND notification_id IN
+          (SELECT id FROM identity.notifications WHERE audience IN ('idrive','all'))""",notification_id,uid)
+    return {"ok":True}
+
+@app.post("/api/v1/apps/idrive/notifications/read-all")
+async def idrive_notifications_read_all(request: Request, body: dict = Body(default={})):
+    _require_app_secret(request)
+    local_id = str(body.get("local_user_id") or "").strip()
+    async with pool.acquire() as c:
+        uid = await c.fetchval("""SELECT u.id FROM identity.users u JOIN identity.app_accounts a ON a.user_id=u.id
+          WHERE a.app_key='idrive' AND a.local_user_id=$1 AND a.central_disabled=false AND u.status='active'""", local_id)
+        if not uid: raise HTTPException(404,"Active iDrive identity link not found")
+        await c.execute("""UPDATE identity.notification_receipts SET read_at=COALESCE(read_at,now())
+          WHERE user_id=$1 AND read_at IS NULL AND notification_id IN
+          (SELECT id FROM identity.notifications WHERE audience IN ('idrive','all'))""",uid)
+    return {"ok":True}
 
 # ===================================================================== web push (VAPID + RFC 8291 aes128gcm, no extra packages)
 import httpx
